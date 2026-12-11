@@ -418,7 +418,8 @@ export class StreamingChatService {
       if (attempted <= lastAttemptedSeq) break; // nothing new since a failed attempt: stop retrying here
       lastAttemptedSeq = attempted;
 
-      await ConversationLockManager.extendLock(conversation.id, lockToken);
+      // Only refreshes the lock's timer: never make the reply wait a Redis round trip for it.
+      void ConversationLockManager.extendLock(conversation.id, lockToken);
       let answered = false;
       try {
         answered = await this.replyToPending({ ...params, characterRuntime, pending, gateMs: turn === 0 ? params.gateMs : undefined, burstWaitMs });
@@ -886,18 +887,21 @@ export class StreamingChatService {
         situations.unshift('task');
       if (isTeachingMoment(pack, pendingText, situations, quotedHer ?? herRecentReplies[herRecentReplies.length - 1], lessonBefore) && !situations.includes('task'))
         situations.unshift('task');
-      const moment = await updateMomentContext({
-        userId,
-        characterId: conversation.characterId,
-        userText: pendingText,
-        situations,
-        hoursSinceLastUserMessage: hoursSince,
-        timeZone: conversation.user.profile?.timezone,
-        home: pack.home ?? { place: 'your city', timeZone: conversation.user.profile?.timezone || 'Asia/Kolkata' },
-      });
-      // Continuity: what she told them today, their mood today, things to follow up on, her own story.
+      // Her mood and her life (continuity: what she told them today, their mood today, things to follow up on,
+      // her own story) load together — one Redis round trip each, in parallel.
       const timeZone = conversation.user.profile?.timezone;
-      const life = await loadLifeState(userId, conversation.characterId, timeZone);
+      const [moment, life] = await Promise.all([
+        updateMomentContext({
+          userId,
+          characterId: conversation.characterId,
+          userText: pendingText,
+          situations,
+          hoursSinceLastUserMessage: hoursSince,
+          timeZone,
+          home: pack.home ?? { place: 'your city', timeZone: timeZone || 'Asia/Kolkata' },
+        }),
+        loadLifeState(userId, conversation.characterId, timeZone),
+      ]);
       // Her story running out of unheard news: write the next chapters in the background (story.ts).
       extendStoryInBackground({ userId, characterId: conversation.characterId, pack, state: life });
       // Never follow up on a task she didn't actually give (that's a made-up "maine kal kaha tha").
@@ -1523,7 +1527,7 @@ export class StreamingChatService {
         metrics.firstBubble();
         metrics.mark('firstBubbleSave');
       }
-      await ConversationLockManager.extendLock(conversationId, params.lockToken);
+      void ConversationLockManager.extendLock(conversationId, params.lockToken);
     }
     metrics.bubbles = delivered.length;
     metrics.mark('deliver');

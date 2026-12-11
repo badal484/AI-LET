@@ -67,11 +67,10 @@ export async function updateMomentContext(params: {
   else if (hour >= 0 && hour < 5 && mood !== 'hurt') mood = 'sleepy';
   else if (mood !== 'hurt' && has('greeting')) mood = 'happy';
 
-  try {
-    await redis.set(key(userId, characterId), JSON.stringify({ mood, since: mood === previous?.mood ? previous.since : Date.now() }), 'EX', TTL_SECONDS);
-  } catch {
-    /* mood is a nicety — never block the reply on it */
-  }
+  // Saved without waiting: mood is a nicety, and the reply shouldn't wait a Redis round trip for it.
+  void redis
+    .set(key(userId, characterId), JSON.stringify({ mood, since: mood === previous?.mood ? previous.since : Date.now() }), 'EX', TTL_SECONDS)
+    .catch(() => undefined);
 
   const timeOfDay =
     hour < 5 ? `it's very late at night for them (${hour}:00)` : hour < 12 ? 'it is morning for them' : hour < 17 ? 'it is afternoon for them' : hour < 21 ? 'it is evening for them' : 'it is night for them';

@@ -1,5 +1,5 @@
 import { logger } from '../../../config/logger.js';
-import { redis } from '../../../infrastructure/redis/redis.js';
+import { redis, incrWithTtl } from '../../../infrastructure/redis/redis.js';
 
 export interface AbuseRiskEvaluation {
   isAllowed: boolean;
@@ -22,10 +22,7 @@ export class AbusePreventionService {
   public static async evaluatePromptVelocity(userId: string): Promise<AbuseRiskEvaluation> {
     const key = `abuse:prompts:${userId}`;
     try {
-      const current = await redis.incr(key);
-      if (current === 1) {
-        await redis.expire(key, this.BURST_WINDOW_SECONDS);
-      }
+      const current = await incrWithTtl(key, this.BURST_WINDOW_SECONDS);
 
       if (current > this.MAX_BURST_PROMPTS_PER_MIN) {
         logger.warn(`Prompt velocity limit exceeded for user ${userId}: ${current} requests/min`);

@@ -93,5 +93,28 @@ class RedisConnection {
 }
 
 export const redis = RedisConnection.getInstance();
+
+/*
+ * Single round-trip helpers. Production Redis can be far from the API (each call is a network round trip), so
+ * read-then-write pairs on the chat path are done in one atomic script instead of two calls.
+ */
+const INCR_WITH_TTL = `local v = redis.call('INCR', KEYS[1]) if v == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return v`;
+const EXPIRE_IF_EQUALS = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('EXPIRE', KEYS[1], ARGV[2]) end return 0`;
+const DEL_IF_EQUALS = `if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0`;
+
+/** INCR, and set the expiry when the key is new — one round trip. */
+export async function incrWithTtl(key: string, ttlSeconds: number): Promise<number> {
+  return Number(await redis.eval(INCR_WITH_TTL, 1, key, String(ttlSeconds)));
+}
+
+/** Refresh the expiry only if the key still holds `value` (lock extend) — one round trip. */
+export async function expireIfEquals(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+  return Number(await redis.eval(EXPIRE_IF_EQUALS, 1, key, value, String(ttlSeconds))) === 1;
+}
+
+/** Delete only if the key still holds `value` (lock release) — one round trip, and atomic. */
+export async function delIfEquals(key: string, value: string): Promise<boolean> {
+  return Number(await redis.eval(DEL_IF_EQUALS, 1, key, value)) === 1;
+}
 export const checkRedisHealth = RedisConnection.checkHealth;
 export const disconnectRedis = RedisConnection.disconnect;

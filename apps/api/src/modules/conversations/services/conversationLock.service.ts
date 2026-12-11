@@ -1,4 +1,4 @@
-import { redis } from '../../../infrastructure/redis/redis.js';
+import { redis, delIfEquals, expireIfEquals } from '../../../infrastructure/redis/redis.js';
 import { logger } from '../../../config/logger.js';
 import { SYSTEM_CONSTANTS } from '@ai-companion/config';
 
@@ -37,10 +37,7 @@ export class ConversationLockManager {
     const key = `conv:lock:${conversationId}`;
 
     try {
-      const currentToken = await redis.get(key);
-      if (currentToken === token) {
-        await redis.del(key);
-      }
+      await delIfEquals(key, token);
     } catch (err) {
       logger.warn(`Redis lock release error for ${key}: ${(err as Error).message}`);
     }
@@ -53,9 +50,7 @@ export class ConversationLockManager {
   public static async extendLock(conversationId: string, token: string): Promise<void> {
     const key = `conv:lock:${conversationId}`;
     try {
-      if ((await redis.get(key)) === token) {
-        await redis.expire(key, this.TTL_SECONDS);
-      }
+      await expireIfEquals(key, token, this.TTL_SECONDS);
     } catch (err) {
       logger.warn(`Redis lock extend error for ${key}: ${(err as Error).message}`);
     }

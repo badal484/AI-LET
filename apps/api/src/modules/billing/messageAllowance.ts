@@ -1,6 +1,6 @@
 import { getSetting } from '../console/appSettings.js';
 import { prisma } from '../../infrastructure/database/prisma.js';
-import { redis } from '../../infrastructure/redis/redis.js';
+import { redis, incrWithTtl } from '../../infrastructure/redis/redis.js';
 import { logger } from '../../config/logger.js';
 import { CreditWalletService } from './credits/CreditWalletService.js';
 import { emailReachesUsers } from '../../infrastructure/email/email.js';
@@ -101,8 +101,7 @@ export async function useMessage(userId: string, _text?: string): Promise<Allowa
     if (limit === Infinity) return { allowed: true, premium, used: 0, limit: 0, ...base };
 
     const counterKey = `msgs:${userId}:${key}`;
-    const used = await redis.incr(counterKey);
-    if (used === 1) await redis.expire(counterKey, 2 * 86_400);
+    const used = await incrWithTtl(counterKey, 2 * 86_400);
     if (used <= limit) return { allowed: true, premium, used, limit, ...base };
 
     // Over today's plan limit with payments on: coins pay for one more message (COINS_PER_EXTRA_MESSAGE each).

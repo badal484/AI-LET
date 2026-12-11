@@ -27,7 +27,7 @@ const NEW_BEATS_PER_CALL = 4;
 const MAX_EXTRA_BEATS = 80;
 const TTL_SECONDS = 60 * 60 * 24 * 120;
 
-const storyKey = (userId: string, characterId: string) => `human:story:${userId}:${characterId}`;
+export const storyKey = (userId: string, characterId: string) => `human:story:${userId}:${characterId}`;
 const lockKey = (userId: string, characterId: string) => `human:story-lock:${userId}:${characterId}`;
 
 export function writtenBeats(pack: PersonaPack): string[] {
@@ -69,14 +69,17 @@ export function storyRunningLow(pack: PersonaPack, state: LifeState, now = Date.
   return all.length - storyPosition(pack, state, now) <= LOW_WATER;
 }
 
-export async function loadExtraBeats(userId: string, characterId: string): Promise<string[]> {
+export function parseExtraBeats(raw: string | null): string[] {
   try {
-    const raw = await redis.get(storyKey(userId, characterId));
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
     return Array.isArray(parsed) ? parsed.filter((b): b is string => typeof b === 'string') : [];
   } catch {
     return [];
   }
+}
+
+export async function loadExtraBeats(userId: string, characterId: string): Promise<string[]> {
+  return parseExtraBeats(await redis.get(storyKey(userId, characterId)).catch(() => null));
 }
 
 const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);

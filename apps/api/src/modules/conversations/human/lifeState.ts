@@ -2,7 +2,7 @@ import { redis } from '../../../infrastructure/redis/redis.js';
 import type { PersonaPack, Situation } from './personaPack.types.js';
 import type { OpenRequest } from './requests.js';
 import { romanceMomentName } from './romanceMoments.js';
-import { loadExtraBeats, peekStoryBeat, takeStoryBeat } from './story.js';
+import { parseExtraBeats, peekStoryBeat, storyKey, takeStoryBeat } from './story.js';
 
 /**
  * Everything she "carries" between messages with one person, so talking to her feels continuous:
@@ -101,14 +101,16 @@ export function localDate(timeZone: string | null | undefined, now = new Date())
 export async function loadLifeState(userId: string, characterId: string, timeZone?: string | null): Promise<LifeState> {
   const today = localDate(timeZone);
   let state: LifeState | null = null;
+  let storyExtra: string[] = [];
   try {
-    const raw = await redis.get(key(userId, characterId));
+    // Her life and her new story chapters in one round trip.
+    const [raw, rawStory] = await redis.mget(key(userId, characterId), storyKey(userId, characterId));
     state = raw ? (JSON.parse(raw) as LifeState) : null;
+    storyExtra = parseExtraBeats(rawStory ?? null);
   } catch {
     state = null;
   }
   const fresh = { date: today, told: [], userMoods: [], storyShared: false };
-  const storyExtra = await loadExtraBeats(userId, characterId);
   if (!state) return { firstMetAt: Date.now(), day: fresh, threads: [], storyExtra };
   state.storyExtra = storyExtra;
   if (state.day?.date !== today) state.day = fresh;
