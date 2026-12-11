@@ -17,6 +17,8 @@ interface AICostContext {
   characterId?: string;
   conversationId?: string;
   task: AICostTask;
+  /** The chat turn being answered: every call is also added to its totals (chat_turn_metrics). */
+  turn?: { addAICall(t: { input: number; cached: number; output: number; costUsd: number } | null): void };
 }
 
 const store = new AsyncLocalStorage<AICostContext>();
@@ -32,20 +34,26 @@ export function withAICostTask<T>(task: AICostTask, extra: Partial<AICostContext
 }
 
 /**
- * USD per million tokens. ESTIMATES from published price trackers (Oct 2026) — check
- * https://ai.google.dev/gemini-api/docs/pricing and update. Flash rates are said to double on 1 Jan 2027.
- * Cached input is assumed at 25% of the input rate (conservative). Thinking tokens bill as output.
+ * USD per million tokens, paid tier, from https://aistudio.google.com/docs/pricing (read 11 Dec 2026).
+ * Most specific first. Cached input bills at 10% of the input rate. Thinking tokens bill as output.
+ * Gemini 3.6 / 3.8 Flash double on 1 Jan 2027.
  */
-const PRICES: Array<{ match: RegExp; input: number; output: number }> = [
+const FLASH_DOUBLES_AT = Date.UTC(2027, 0, 1);
+const PRICES: Array<{ match: RegExp; input: number; output: number; from2027?: { input: number; output: number } }> = [
+  { match: /embedding-2/, input: 0.2, output: 0 },
   { match: /embedding/, input: 0.15, output: 0 },
+  { match: /2\.5-flash-lite/, input: 0.1, output: 0.4 },
+  { match: /3\.1-flash-lite/, input: 0.25, output: 1.5 },
   { match: /flash-lite/, input: 0.3, output: 2.5 },
-  { match: /flash/, input: 0.75, output: 3.75 },
+  { match: /3-flash-preview/, input: 0.5, output: 3 },
+  { match: /flash/, input: 0.75, output: 3.75, from2027: { input: 1.5, output: 7.5 } },
   { match: /pro/, input: 2.5, output: 15 },
 ];
-const CACHED_SHARE = 0.25;
+const CACHED_SHARE = 0.1;
 
-export function geminiCostUsd(model: string, t: { input: number; cached: number; output: number }): number {
-  const price = PRICES.find((p) => p.match.test(model)) ?? PRICES[2]!;
+export function geminiCostUsd(model: string, t: { input: number; cached: number; output: number }, at: number = Date.now()): number {
+  const entry = PRICES.find((p) => p.match.test(model)) ?? PRICES.find((p) => p.match.source === 'flash')!;
+  const price = entry.from2027 && at >= FLASH_DOUBLES_AT ? entry.from2027 : entry;
   const fresh = Math.max(0, t.input - t.cached);
   return (fresh * price.input + t.cached * price.input * CACHED_SHARE + t.output * price.output) / 1_000_000;
 }
@@ -66,6 +74,7 @@ export function recordGeminiCall(params: {
   if (!input && !output) return;
   const cost = geminiCostUsd(params.model, { input, cached, output });
   noteSpendUsd(cost); // the daily spending cap sees it at once
+  ctx?.turn?.addAICall({ input, cached, output, costUsd: cost });
   void prisma.aIUsageEvent
     .create({
       data: {
@@ -93,6 +102,7 @@ export function recordGeminiCall(params: {
 /** A call that failed on every model (the user saw "can't reply right now"). Cost 0; shown in System. */
 export function recordGeminiFailure(model: string, cause: string): void {
   const ctx = store.getStore();
+  ctx?.turn?.addAICall(null);
   void prisma.aIUsageEvent
     .create({
       data: {

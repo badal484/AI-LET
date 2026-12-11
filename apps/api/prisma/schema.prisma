@@ -5114,3 +5114,37 @@ model AppSetting {
 
   @@map("app_settings")
 }
+
+/// One row per chat turn (one reply to a burst of user messages): where the time and the AI money went.
+/// Phase 0 measurement (docs/ARCHITECTURE_REVIEW_2026-12.md). No message text and no user id. Kept 90 days.
+model ChatTurnMetric {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @map("conversation_id") @db.Uuid
+  characterId    String   @map("character_id") @db.Uuid
+  outcome        String   @db.VarChar(20) // 'replied' | 'no_reply' | 'failed' | 'aborted'
+  mode           String?  @db.VarChar(20) // 'casual' | 'deep' | 'task'
+  situations     String[] @default([])
+  provider       String?  @db.VarChar(50)
+  model          String?  @db.VarChar(100)
+  pendingCount   Int      @default(1) @map("pending_count")
+  bubbles        Int      @default(0)
+  attempts       Int      @default(0)
+  rewrites       Int      @default(0)
+  fixCalls       Int      @default(0) @map("fix_calls")
+  aiCalls        Int      @default(0) @map("ai_calls")
+  aiFailedCalls  Int      @default(0) @map("ai_failed_calls")
+  aiInputTokens  Int      @default(0) @map("ai_input_tokens")
+  aiCachedTokens Int      @default(0) @map("ai_cached_tokens")
+  aiOutputTokens Int      @default(0) @map("ai_output_tokens")
+  aiCostUsd      Float    @default(0) @map("ai_cost_usd")
+  gateMs         Int?     @map("gate_ms")
+  userWaitMs     Int?     @map("user_wait_ms")
+  firstBubbleMs  Int?     @map("first_bubble_ms")
+  totalMs        Int      @map("total_ms")
+  stages         Json     @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([characterId, createdAt(sort: Desc)])
+  @@map("chat_turn_metrics")
+}

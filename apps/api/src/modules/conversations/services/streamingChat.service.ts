@@ -73,6 +73,7 @@ import { Realtime } from '../../../infrastructure/realtime/realtime.js';
 import { ReminderIntent } from '../../notifications/services/reminderIntent.service.js';
 import { scheduleAfterReply } from './afterReply.service.js';
 import { GiftService, isGiftText } from '../../billing/gifts.service.js';
+import { TurnMetrics, type TurnOutcome } from './turnMetrics.js';
 
 /** Share of replies whose full prompt is kept (default 1 in 100). */
 const promptSnapshotSample = (): number => {
@@ -132,6 +133,7 @@ export class StreamingChatService {
       answerPendingOnly?: boolean;
     },
   ): Promise<void> {
+    const requestStartedAt = Date.now();
     let lockToken: string | null = null;
     let heartbeatTimer: NodeJS.Timeout | null = null;
     let clientGone = false;
@@ -310,6 +312,8 @@ export class StreamingChatService {
         send,
         isClientGone: () => clientGone,
         requestId: req.headers['x-request-id'] as string | undefined,
+        // Checks, saving the message and taking the lock — before the first turn starts.
+        gateMs: Date.now() - requestStartedAt,
       });
       send<Record<string, string>>('turn.completed', { conversationId });
     } catch (err: any) {
@@ -394,6 +398,7 @@ export class StreamingChatService {
     send: <T>(event: StreamEventType, data: T) => void;
     isClientGone: () => boolean;
     requestId?: string;
+    gateMs?: number;
   }): Promise<number> {
     const { conversation, lockToken, abortController } = params;
     const characterRuntime = await CharacterService.resolveRuntime(
@@ -403,7 +408,9 @@ export class StreamingChatService {
     let lastAttemptedSeq = 0;
 
     for (let turn = 0; turn < this.MAX_TURNS_PER_REQUEST && !abortController.signal.aborted; turn++) {
+      const burstStartedAt = Date.now();
       await this.waitForBurstToFinish(conversation.id, params.isClientGone, abortController.signal);
+      const burstWaitMs = Date.now() - burstStartedAt;
       const pending = await this.pendingUserMessages(conversation.id);
       if (pending.length === 0) break;
       const attempted = pending[pending.length - 1]!.sequenceNumber;
@@ -413,7 +420,7 @@ export class StreamingChatService {
       await ConversationLockManager.extendLock(conversation.id, lockToken);
       let answered = false;
       try {
-        answered = await this.replyToPending({ ...params, characterRuntime, pending });
+        answered = await this.replyToPending({ ...params, characterRuntime, pending, gateMs: turn === 0 ? params.gateMs : undefined, burstWaitMs });
       } finally {
         Realtime.publish(params.userId, { type: 'typing', conversationId: conversation.id, characterId: conversation.characterId, typing: false });
       }
@@ -433,7 +440,7 @@ export class StreamingChatService {
       where: { conversationId, role: 'user', sequenceNumber: { gt: lastReply?.sequenceNumber ?? 0 } },
       orderBy: { sequenceNumber: 'desc' },
       take: 10,
-      select: { id: true, content: true, sequenceNumber: true, replyToMessageId: true },
+      select: { id: true, content: true, sequenceNumber: true, replyToMessageId: true, createdAt: true },
     });
     return pending.reverse();
   }
@@ -623,22 +630,62 @@ export class StreamingChatService {
     });
   }
 
-  /** Generates one reply for all pending messages and delivers it as paced bubbles. */
+  /** One turn, timed: where the time and the AI money went (chat_turn_metrics, see turnMetrics.ts). */
   private static async replyToPending(params: {
     conversation: Awaited<ReturnType<typeof StreamingChatService.loadOwnedConversation>>;
     characterRuntime: Awaited<ReturnType<typeof CharacterService.resolveRuntime>>;
-    pending: Array<{ id: string; content: string; sequenceNumber: number; replyToMessageId?: string | null }>;
+    pending: Array<{ id: string; content: string; sequenceNumber: number; replyToMessageId?: string | null; createdAt?: Date }>;
     userId: string;
     lockToken: string;
     abortController: AbortController;
     send: <T>(event: StreamEventType, data: T) => void;
     isClientGone: () => boolean;
     requestId?: string;
+    gateMs?: number;
+    burstWaitMs?: number;
   }): Promise<boolean> {
-    const { conversation, characterRuntime, pending, userId, send, abortController } = params;
+    const { pending } = params;
+    const metrics = new TurnMetrics(
+      { conversationId: params.conversation.id, characterId: params.conversation.characterId },
+      pending[pending.length - 1]?.createdAt ?? null,
+      pending.length,
+      params.gateMs ?? null,
+    );
+    if (params.burstWaitMs !== undefined) metrics.addStage('burstWait', params.burstWaitMs);
+    let outcome: TurnOutcome = 'failed';
+    try {
+      const answered = await this.replyToPendingTimed({ ...params, metrics });
+      outcome = answered
+        ? 'replied'
+        : params.abortController.signal.aborted
+          ? 'aborted'
+          : metrics.attempts > 0 && !metrics.model
+            ? 'failed'
+            : 'no_reply';
+      return answered;
+    } finally {
+      metrics.finish(outcome);
+    }
+  }
+
+  /** Generates one reply for all pending messages and delivers it as paced bubbles. */
+  private static async replyToPendingTimed(params: {
+    conversation: Awaited<ReturnType<typeof StreamingChatService.loadOwnedConversation>>;
+    characterRuntime: Awaited<ReturnType<typeof CharacterService.resolveRuntime>>;
+    pending: Array<{ id: string; content: string; sequenceNumber: number; replyToMessageId?: string | null; createdAt?: Date }>;
+    userId: string;
+    lockToken: string;
+    abortController: AbortController;
+    send: <T>(event: StreamEventType, data: T) => void;
+    isClientGone: () => boolean;
+    requestId?: string;
+    metrics: TurnMetrics;
+  }): Promise<boolean> {
+    const { conversation, characterRuntime, pending, userId, send, abortController, metrics } = params;
     const conversationId = conversation.id;
-    // Every AI call from here on (reply, rewrites, background updates) is billed to this user and chat.
-    setAICostContext({ userId, characterId: conversation.characterId, conversationId, task: 'chat' });
+    // Every AI call from here on (reply, rewrites, background updates) is billed to this user and chat, and
+    // added to this turn's totals.
+    setAICostContext({ userId, characterId: conversation.characterId, conversationId, task: 'chat', turn: metrics });
     const startTime = Date.now();
     const pendingText = pending.map((m) => m.content).join('\n');
     const firstSeq = pending[0]!.sequenceNumber;
@@ -685,6 +732,7 @@ export class StreamingChatService {
       conversationSummary: latestSummary?.summary,
       activeGoalText,
     });
+    metrics.mark('context');
 
     const providerChain = this.chatProviderChain(characterRuntime);
     const style = this.replyStyleFor(pendingText);
@@ -1139,6 +1187,9 @@ export class StreamingChatService {
 
     // Generate, retrying provider failures (quota spikes, overload) before giving up.
     if (reminder) request.systemPrompt += ReminderIntent.promptNote(reminder);
+    metrics.mode = style.mode;
+    metrics.situations = turnSituations;
+    metrics.mark('prepare');
     let generated: { content: string; usage: any; finishReason?: string } | null = null;
     let used = providerChain[0]!;
     let lastError = '';
@@ -1154,6 +1205,7 @@ export class StreamingChatService {
       }
       // Walk the provider chain (e.g. Mistral, then Gemini as backup) across attempts.
       const route = providerChain[attempt % providerChain.length]!;
+      metrics.attempts = attempt + 1;
       const result = await this.generateOnce({ ...request, model: route.model }, route.provider, abortController.signal);
       // A stub that stopped after a word ("Aap", 2 tokens) is a failed reply, not an answer — unless they
       // only sent a tiny message themselves and one word is the right reply. Retried like an empty one.
@@ -1166,6 +1218,7 @@ export class StreamingChatService {
       lastError = result.error ?? (stub ? 'cut-off reply' : 'empty reply');
     }
 
+    metrics.mark('generate');
     if (!generated) {
       logger.warn(`Chat turn got no reply for conversation ${conversationId}: ${lastError}`);
       send<StreamReplyStatusPayload>('reply.failed', {
@@ -1180,6 +1233,8 @@ export class StreamingChatService {
 
     const modelName = used.model;
     const provider = AIOrchestrator.getProvider(used.provider);
+    metrics.provider = used.provider;
+    metrics.model = modelName;
 
     const tagged = extractTaskTag(generated.content);
     newTask = tagged.task;
@@ -1297,7 +1352,9 @@ export class StreamingChatService {
         return result;
       };
       const check = review(bubbles, newTask);
+      metrics.mark('checks');
       if (!check.ok && !abortController.signal.aborted) {
+        metrics.rewrites += 1;
         // Feedback goes both in the prompt and right after their message (where small models listen).
         const last = request.messages[request.messages.length - 1];
         const messages =
@@ -1329,9 +1386,11 @@ export class StreamingChatService {
           }
         }
       }
+      metrics.mark('rewrite');
       // An English chat that still came back in Hinglish after the rewrite (Kabir, again and again — his
       // Hinglish voice wins over every instruction): one small call puts these same texts into English.
       if (!hinglishTalker && hindiWords(bubbles.join('\n')) >= 3 && !codeBlocks.length && !abortController.signal.aborted) {
+        metrics.fixCalls += 1;
         const english = await this.generateOnce(
           {
             ...request,
@@ -1348,6 +1407,7 @@ export class StreamingChatService {
       // An Urdu-script word that survived the rewrite ("thoda sa سانس lene do"): one small call spells the
       // same texts in Roman letters. (Devanagari is romanized without a call, further down.)
       if (hasUrduScript(bubbles.join('\n')) && !hasUrduScript(pendingText) && !abortController.signal.aborted) {
+        metrics.fixCalls += 1;
         const roman = await this.generateOnce(
           {
             ...request,
@@ -1361,6 +1421,7 @@ export class StreamingChatService {
         const fixed = roman.content ? this.polishBubbles(this.splitBubbles(this.cleanModelText(roman.content)), style) : [];
         bubbles = fixed.length && !hasUrduScript(fixed.join('\n')) ? fixed : bubbles.map((b) => b.replace(/\s*[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim());
       }
+      metrics.mark('fixes');
       const cleaned = pack.address === 'tum' ? fixTuForms(stripWrongAddress(bubbles, allowBro)) : stripWrongAddress(bubbles, allowBro);
       if (cleaned.length) bubbles = cleaned;
     }
@@ -1390,6 +1451,7 @@ export class StreamingChatService {
     const estimatedCostUsd = generated.usage?.estimatedCostUsd || promptTokens * 0.000003 + completionTokens * 0.000015;
 
     const delivered: Array<{ id: string; content: string }> = [];
+    metrics.mark('finalize');
     for (let i = 0; i < bubbles.length && !abortController.signal.aborted; i++) {
       const bubble = bubbles[i]!;
       if (i === 0 && !params.isClientGone()) {
@@ -1397,6 +1459,7 @@ export class StreamingChatService {
         const wait = this.typingDelayMs(bubble) - (Date.now() - startTime);
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       }
+      if (i === 0) metrics.mark('typingDelay');
       if (i > 0) {
         send<Record<string, string>>('typing', { conversationId });
         if (!params.isClientGone()) {
@@ -1448,8 +1511,14 @@ export class StreamingChatService {
         createdAt: stored.createdAt.toISOString(),
         index: i,
       });
+      if (i === 0) {
+        metrics.firstBubble();
+        metrics.mark('firstBubbleSave');
+      }
       await ConversationLockManager.extendLock(conversationId, params.lockToken);
     }
+    metrics.bubbles = delivered.length;
+    metrics.mark('deliver');
 
     if (delivered.length === 0) return true;
     await afterDelivery?.();

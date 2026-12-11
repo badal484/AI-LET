@@ -48,6 +48,7 @@ secrets or simulated billing. Values here are examples or descriptions, never re
 | `DEFAULT_CHAT_MODEL`, `CHAT_PROVIDER`, `GEMINI_IMPORTANT_ONLY`, `GEMINI_*_MODEL` | AI model routing | see `docs/scaling.md`, `ai-cost` notes |
 | `BACKGROUND_AI_CONCURRENCY` | After-reply AI jobs in the worker | 6 |
 | `PROMPT_SNAPSHOT_SAMPLE` | Share of replies whose full prompt is kept for debugging (0–1) | 0.01 |
+| `CHAT_TURN_METRICS` | `false` stops writing per-turn timing/cost rows to `chat_turn_metrics` (the log line stays) | on |
 | `LOG_LEVEL` | Logging | `info` |
 
 ## Not used by the product any more

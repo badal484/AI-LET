@@ -18,6 +18,7 @@ export const RETENTION_DAYS = {
   character_runtime_snapshots: 30,
   analytics_events: 90,
   ai_usage_events: 90,
+  chat_turn_metrics: 90,
   safety_evaluation_logs: 180,
   audit_logs: 365,
 } as const;
@@ -70,7 +71,7 @@ export async function runRetention(now = new Date()): Promise<Record<string, num
     return r?.n ?? 0;
   });
 
-  for (const table of ['ai_generation_traces', 'memory_access_logs', 'character_runtime_snapshots', 'analytics_events', 'safety_evaluation_logs', 'audit_logs'] as const) {
+  for (const table of ['ai_generation_traces', 'memory_access_logs', 'character_runtime_snapshots', 'analytics_events', 'chat_turn_metrics', 'safety_evaluation_logs', 'audit_logs'] as const) {
     out[table] = await inBatches(() =>
       prisma.$executeRawUnsafe(
         `DELETE FROM "${table}" WHERE id IN (SELECT id FROM "${table}" WHERE created_at < $1 LIMIT ${BATCH})`,
