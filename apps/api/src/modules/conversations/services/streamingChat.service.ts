@@ -35,6 +35,7 @@ import { UserGoalService } from '../../characters/engine/UserGoalService.js';
 import { CharacterRuntimeSnapshotService } from '../../characters/engine/CharacterRuntimeSnapshotService.js';
 import { chatAIRoutes, needsStrongModel } from '../../ai/routing/aiRoutes.js';
 import { personaPackFor } from '../human/personaPacks/index.js';
+import { extendStoryInBackground, takeStoryBeat } from '../human/story.js';
 import { asksIfAI as asksIfAIQuestion, classifySituations } from '../human/situation.js';
 import { localHourIn } from '../human/emotionalState.js';
 import { addTask, formatProfile, formatProgress, localToday, openTask, takeDueEvents, UserProfileService } from '../../memory/services/userProfile.service.js';
@@ -897,6 +898,8 @@ export class StreamingChatService {
       // Continuity: what she told them today, their mood today, things to follow up on, her own story.
       const timeZone = conversation.user.profile?.timezone;
       const life = await loadLifeState(userId, conversation.characterId, timeZone);
+      // Her story running out of unheard news: write the next chapters in the background (story.ts).
+      extendStoryInBackground({ userId, characterId: conversation.characterId, pack, state: life });
       // Never follow up on a task she didn't actually give (that's a made-up "maine kal kaha tha").
       if (pack.mentor) {
         await dropUnsaidTasks({ conversationId, userId, characterId: conversation.characterId, life }).catch((err) =>
@@ -1116,6 +1119,11 @@ export class StreamingChatService {
       // Only once the reply is actually delivered does it count as "told" (a failed turn changes nothing she said).
       afterDelivery = async () => {
         rememberTold(life, plan.storyBeat ?? plan.detail);
+        // Her news is used up only once a delivered reply told it — never news again (story.ts).
+        if (plan.storyBeat) {
+          takeStoryBeat(pack, life);
+          life.day.storyShared = true;
+        }
         rememberDoing(life, plan.detail);
         rememberTask(life, newTask);
         await saveLifeState(userId, conversation.characterId, life);

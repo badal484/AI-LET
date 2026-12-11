@@ -3,7 +3,6 @@ import { asksIfAI, classifySituations } from '../../src/modules/conversations/hu
 import {
   applyUserTurn,
   readUserGender,
-  currentStoryBeat,
   extractNickname,
   extractThread,
   readUserMood,
@@ -14,6 +13,7 @@ import { bondGuidance, buildHumanPrompt, planReply } from '../../src/modules/con
 import { checkReply, stripWrongAddress } from '../../src/modules/conversations/human/replyChecker.js';
 import { planTextFirst } from '../../src/modules/conversations/human/textFirst.js';
 import { aanyaMehta } from '../../src/modules/conversations/human/personaPacks/aanya-mehta.js';
+import { peekStoryBeat, takeStoryBeat } from '../../src/modules/conversations/human/story.js';
 
 const HOUR = 3_600_000;
 const freshState = (overrides: Partial<LifeState> = {}): LifeState => ({
@@ -104,16 +104,20 @@ describe('Happiness engine — remembering them', () => {
 describe('Happiness engine — her life and your bond', () => {
   it('moves her story forward over days and shares it once a day', () => {
     const now = Date.now();
-    const day0 = currentStoryBeat(aanyaMehta, now, now);
-    const day4 = currentStoryBeat(aanyaMehta, now - 4 * 24 * HOUR, now);
-    expect(day0).toBeTruthy();
-    expect(day4).not.toBe(day0);
-
     const state = freshState();
-    const first = applyUserTurn({ state, pack: aanyaMehta, userText: 'hi', situations: ['greeting'], userMood: 'neutral' });
+    const day0 = peekStoryBeat(aanyaMehta, state, now);
+    expect(day0).toBeTruthy();
+    const first = applyUserTurn({ state, pack: aanyaMehta, userText: 'hi', situations: ['greeting'], userMood: 'neutral', now });
     expect(first.storyBeat).toBe(day0);
-    const second = applyUserTurn({ state, pack: aanyaMehta, userText: 'aur', situations: ['casual'], userMood: 'neutral' });
+    // A delivered reply told it (streamingChat uses it up and marks the day).
+    takeStoryBeat(aanyaMehta, state, now);
+    state.day.storyShared = true;
+    const second = applyUserTurn({ state, pack: aanyaMehta, userText: 'aur', situations: ['casual'], userMood: 'neutral', now });
     expect(second.storyBeat).toBeUndefined();
+    // Two days later: the next beat, never the same one.
+    const later = now + 48 * HOUR;
+    expect(peekStoryBeat(aanyaMehta, state, later)).toBeTruthy();
+    expect(peekStoryBeat(aanyaMehta, state, later)).not.toBe(day0);
   });
 
   it('celebrates wins with them instead of talking about herself', () => {

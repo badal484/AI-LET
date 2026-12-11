@@ -2,6 +2,7 @@ import { redis } from '../../../infrastructure/redis/redis.js';
 import type { PersonaPack, Situation } from './personaPack.types.js';
 import type { OpenRequest } from './requests.js';
 import { romanceMomentName } from './romanceMoments.js';
+import { loadExtraBeats, peekStoryBeat, takeStoryBeat } from './story.js';
 
 /**
  * Everything she "carries" between messages with one person, so talking to her feels continuous:
@@ -15,8 +16,11 @@ import { romanceMomentName } from './romanceMoments.js';
 export type UserMood = 'excited' | 'happy' | 'low' | 'stressed' | 'tired' | 'bored' | 'angry' | 'neutral';
 
 export interface Thread {
-  /** 'event': something coming up in their life; 'task': homework a mentor gave them; 'care': a hard day to check on. */
-  kind?: 'event' | 'task' | 'care' | 'dated' | 'birthday';
+  /**
+   * 'event': something coming up in their life; 'task': homework a mentor gave them; 'care': a hard day to check on;
+   * 'teaser': news she promised to tell them next time (said = her story beat).
+   */
+  kind?: 'event' | 'task' | 'care' | 'dated' | 'birthday' | 'teaser';
   /** The event word, e.g. "interview" (or "task"). */
   topic: string;
   /** What they said, trimmed, so she can refer to it naturally. */
@@ -51,6 +55,10 @@ export interface LifeState {
   boundaryAt?: number;
   /** What she last told them she's doing, so she doesn't switch activities mid-conversation. */
   doing?: { what: string; at: number };
+  /** How far they are in her story: beats heard, and when she last shared one (story.ts). */
+  story?: { shared: number; lastAt?: number };
+  /** Not saved with the state: her new chapters for this person, loaded from their own key (story.ts). */
+  storyExtra?: string[];
 }
 
 /** "main 16 saal ka hoon", "I'm 15", "class 10 mein hoon" → under 18. */
@@ -100,16 +108,20 @@ export async function loadLifeState(userId: string, characterId: string, timeZon
     state = null;
   }
   const fresh = { date: today, told: [], userMoods: [], storyShared: false };
-  if (!state) return { firstMetAt: Date.now(), day: fresh, threads: [] };
+  const storyExtra = await loadExtraBeats(userId, characterId);
+  if (!state) return { firstMetAt: Date.now(), day: fresh, threads: [], storyExtra };
+  state.storyExtra = storyExtra;
   if (state.day?.date !== today) state.day = fresh;
-  // Forget threads nobody followed up on within 3 days of being due.
-  state.threads = (state.threads ?? []).filter((t) => Date.now() < t.dueAt + 72 * HOUR);
+  // Forget threads nobody followed up on within 3 days of being due — her own teaser keeps for two weeks (it's
+  // what she opens with when they come back, or in a win-back message).
+  state.threads = (state.threads ?? []).filter((t) => Date.now() < t.dueAt + (t.kind === 'teaser' ? 14 * 24 : 72) * HOUR);
   return state;
 }
 
 export async function saveLifeState(userId: string, characterId: string, state: LifeState): Promise<void> {
   try {
-    await redis.set(key(userId, characterId), JSON.stringify(state), 'EX', TTL_SECONDS);
+    const { storyExtra: _notSaved, ...saved } = state;
+    await redis.set(key(userId, characterId), JSON.stringify(saved), 'EX', TTL_SECONDS);
   } catch {
     /* continuity is a nicety — never block the reply on it */
   }
@@ -162,14 +174,6 @@ export function extractNickname(text: string): string | undefined {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** Her ongoing story: one beat per ~2 days since they met, cycling through her arcs. */
-export function currentStoryBeat(pack: PersonaPack, firstMetAt: number, now = Date.now()): string | undefined {
-  const beats = pack.storyArcs.flatMap((a) => a.beats);
-  if (!beats.length) return undefined;
-  const daysKnown = Math.max(0, Math.floor((now - firstMetAt) / (24 * HOUR)));
-  return beats[Math.floor(daysKnown / 2) % beats.length];
-}
-
 export interface ContinuityNotes {
   /** Lines for the RIGHT NOW section. */
   lines: string[];
@@ -177,6 +181,8 @@ export interface ContinuityNotes {
   followUp?: Thread;
   /** Today's story beat to share this turn, if any. */
   storyBeat?: string;
+  /** They're saying bye: the one thing she leaves open for next time (design E2). */
+  openLoop?: string;
   /**
    * Stay in their moment: they were just hurting (comfort) or sharing good news (celebrate), and this
    * message continues it — so no switching to her own news or small talk yet.
@@ -295,7 +301,8 @@ export function applyUserTurn(params: {
   // A mentor still asks about the homework when they come back with a new question; life events
   // wait for an easy moment. Neither when they're hurting.
   const hurting = situations.some((s) => ['crisis', 'emotional', 'rude', 'boundary', 'ai'].includes(s));
-  if (!thread && !focus && !hurting) {
+  // Not while they're leaving: a follow-up asked in a goodbye is wasted (and the teaser is for next time).
+  if (!thread && !focus && !hurting && !situations.includes('bye')) {
     followUp =
       state.threads.find((t) => !t.askedAt && now >= t.dueAt && t.kind === 'birthday') ??
       state.threads.find((t) => !t.askedAt && now >= t.dueAt && (t.kind === 'task' || t.kind === 'dated' || !serious));
@@ -326,15 +333,31 @@ export function applyUserTurn(params: {
   // People share news when they greet you or you ask about them — not in the middle of your story.
   const natural = situations.includes('greeting') || situations.includes('return') || ASKS_ABOUT_HER.test(userText);
   if (!state.day.storyShared && smallTalk && natural && !serious && !followUp && !focus) {
-    storyBeat = currentStoryBeat(pack, state.firstMetAt, now);
-    if (storyBeat) state.day.storyShared = true;
+    // Only offered here; it's used up (story.ts) when a delivered reply really tells it.
+    storyBeat = peekStoryBeat(pack, state, now);
+  }
+
+  // Saying bye: leave one thing open for next time, the way friends do (design E2) — their own upcoming thing
+  // first, otherwise a teaser of her next news (told next time, by her or in her text-first message).
+  let openLoop: string | undefined;
+  if (situations.includes('bye') && !serious && !hurting && !wasDown && !state.minor) {
+    const theirs = state.threads.find((t) => (t.kind ?? 'event') === 'event' && !t.askedAt && t.dueAt > now);
+    const teaserOpen = state.threads.some((t) => t.kind === 'teaser' && !t.askedAt);
+    const next = theirs || teaserOpen ? undefined : peekStoryBeat(pack, state, now);
+    if (theirs) {
+      openLoop = `Before you say bye, tell them you want to hear how their ${theirs.topic} goes ("${theirs.said}") — one short, warm line, no pressure.`;
+    } else if (next) {
+      takeStoryBeat(pack, state, now);
+      state.threads = [...state.threads, { kind: 'teaser' as const, topic: 'teaser', said: next, mentionedAt: now, dueAt: now + 8 * HOUR }].slice(-5);
+      openLoop = `End with a tiny teaser in your own style: you have something to tell them next time (it's about: ${next}) — don't tell it now, just make them curious ("kal ek cheez batani hai…").`;
+    }
   }
 
   if (lowStreak >= 2 && situations.includes('emotional')) {
     lines.push('They have been down for a few messages now. After listening, offer one small comfort or a gentle distraction (a song, a silly question) — still no lectures.');
   }
   const doing = state.doing && now - state.doing.at < 2 * HOUR ? state.doing.what : undefined;
-  return { lines, followUp, storyBeat, focus, newNickname, hasNickname: Boolean(state.nickname), asksAboutHer: ASKS_ABOUT_HER.test(userText), minor: state.minor, doing };
+  return { lines, followUp, storyBeat, openLoop, focus, newNickname, hasNickname: Boolean(state.nickname), asksAboutHer: ASKS_ABOUT_HER.test(userText), minor: state.minor, doing };
 }
 
 /**

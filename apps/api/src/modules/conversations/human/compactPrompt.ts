@@ -26,6 +26,8 @@ export interface ReplyPlan {
   detail?: string;
   /** A bit of joy for this turn: a tease, a compliment, a tiny game… */
   spark?: string;
+  /** They're saying bye: what she leaves open for next time (lifeState: openLoop). */
+  openLoop?: string;
   /** Something they told her about earlier that she should ask about now. */
   followUp?: Thread;
   /** News from her own life to share today (her story moving forward). */
@@ -256,6 +258,7 @@ export function planReply(
   }
   if (light && !plan.followUp && Math.random() < 0.3) plan.spark = pickSpark(opts.stage, herRecentReplies, continuity?.hasNickname);
   if (continuity?.newNickname) plan.nickname = continuity.newNickname;
+  if (continuity?.openLoop && situations.includes('bye') && !safety) plan.openLoop = continuity.openLoop;
   if (pack?.flirtyFriend && lead === 'boundary' && !continuity?.minor && !opts.someoneElse) {
     plan = {
       moves:
@@ -426,12 +429,15 @@ export function buildHumanPrompt(params: {
             ? `- MOST IMPORTANT: today is a special day for them — "${plan.followUp.said}"! Wish them first ("happy birthday!!" or the right wish), warmly and in your own style, and make it about them.`
             : plan.followUp.kind === 'dated'
               ? `- MOST IMPORTANT: they told you about "${plan.followUp.said}" — that has happened now. Ask how it went, excitedly, like a friend who remembered the date.`
+              : plan.followUp.kind === 'teaser'
+                ? `- MOST IMPORTANT: last time you told them you had something to tell them. Tell it now, in your own words, a little excited ("yaad hai maine kaha tha…"): ${plan.followUp.said}.`
               : plan.followUp.kind === 'care'
             ? `- MOST IMPORTANT: last time they had a hard moment — they said: "${plan.followUp.said}". Gently check how they're feeling about it now, like a friend who remembered (no pressure to talk).`
             : `- MOST IMPORTANT: you remember they told you earlier: "${plan.followUp.said}". Ask how their ${plan.followUp.topic} went — casually, like a friend who remembered.`
         : '',
       plan.nickname ? `- MOST IMPORTANT: they just asked you to call them "${plan.nickname}". Happily agree and call them ${plan.nickname} (not any other nickname).` : '',
       `- ${plan.moves}.`,
+      plan.openLoop ? `- ${plan.openLoop}` : '',
       plan.storyBeat ? `- News from your own life to share (like telling a friend, in your own words): ${plan.storyBeat}.` : '',
       plan.detail ? `- What's going on with you right now (weave it in naturally, in your own words): ${plan.detail}.` : '',
       plan.doing
