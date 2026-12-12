@@ -1,3 +1,4 @@
+import { withoutPaywall } from '../fixtures.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
@@ -6,6 +7,7 @@ import { signAccessToken } from '../../src/security/tokens.js';
 
 /** WhatsApp-style "reply to this message". */
 describe('Reply to a specific message', () => {
+  withoutPaywall();
   const app = createApp();
   const tag = `rq${Date.now().toString(36)}`;
   let token: string;

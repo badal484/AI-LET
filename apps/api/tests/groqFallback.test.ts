@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AIGateway } from '../src/modules/ai/gateway/AIGateway.js';
 import { GroqProviderAdapter } from '../src/modules/ai/gateway/GroqProviderAdapter.js';
 import { chatAIRoutes, backgroundAIRoute } from '../src/modules/ai/routing/aiRoutes.js';
@@ -83,52 +83,70 @@ describe('Groq Provider & Automatic Fallback', () => {
     }
   });
 
-  it('generates text using Groq when API key is provided', async () => {
-    const apiKey = process.env['GROQ_API_KEY'];
-    if (!apiKey || apiKey.startsWith('mock')) {
-      // Test mock fallback behavior
-      const res = await gateway.generate(
-        {
-          model: 'qwen/qwen3.8-27b',
-          messages: [{ role: 'user', content: 'hello' }],
-        },
-        'groq'
-      );
-      expect(res.content).toBeDefined();
+  // Never the real Groq API (paid, and the .env key is blanked in vitest.config.ts): a fake server that answers
+  // like Groq, so the adapter's own request, parsing and model fallback are what's tested.
+  describe('against a fake Groq server', () => {
+    const calls: { model: string; stream: boolean; auth: string | null }[] = [];
+    let failFirst = false;
+    beforeEach(() => {
+      calls.length = 0;
+      process.env['GROQ_API_KEY'] = 'gsk_fake_test';
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+        expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
+        const body = JSON.parse(String(init.body)) as { model: string; stream: boolean };
+        calls.push({ model: body.model, stream: body.stream, auth: new Headers(init.headers).get('authorization') });
+        if (failFirst && calls.length === 1) return new Response('{"error":"overloaded"}', { status: 503 });
+        if (!body.stream) {
+          return Response.json({ id: 'gen_1', model: body.model, choices: [{ message: { content: ' Hello there friend ' }, finish_reason: 'stop' }], usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10 } });
+        }
+        const sse = [
+          { choices: [{ delta: { content: 'Hello ' } }] },
+          { choices: [{ delta: { content: 'friend' }, finish_reason: 'stop' }], x_groq: { usage: { prompt_tokens: 7, completion_tokens: 2, total_tokens: 9 } } },
+        ].map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n';
+        return new Response(new Blob([sse]).stream(), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      process.env['GROQ_API_KEY'] = '';
+      failFirst = false;
+    });
+
+    it('generates text with the key, and reads the content and token usage', async () => {
+      const res = await new GroqProviderAdapter().generate({ model: 'qwen/qwen3.8-27b', messages: [{ role: 'user', content: 'Say hello in 3 words' }] });
+      expect(calls[0]).toEqual({ model: 'qwen/qwen3.8-27b', stream: false, auth: 'Bearer gsk_fake_test' });
+      expect(res).toMatchObject({ provider: 'groq', content: 'Hello there friend', finishReason: 'stop' });
+      expect(res.usage.totalTokens).toBe(10);
+    });
+
+    it('moves on to the next model when one is overloaded', async () => {
+      failFirst = true;
+      const res = await new GroqProviderAdapter().generate({ model: 'openai/gpt-oss-20b', messages: [{ role: 'user', content: 'hi' }] });
+      expect(calls.length).toBe(2);
+      expect(calls[1]!.model).not.toBe(calls[0]!.model);
+      expect(res.content).toBe('Hello there friend');
+    });
+
+    it('streams text chunks: started, deltas, completed with usage', async () => {
+      const events = [];
+      for await (const evt of new GroqProviderAdapter().stream({ model: 'allam-2-7b', messages: [{ role: 'user', content: 'Say hello in 2 words' }] })) events.push(evt);
+      expect(calls[0]!.stream).toBe(true);
+      expect(events[0]?.type).toBe('started');
+      expect(events.filter((e) => e.type === 'delta').map((e) => (e as { delta: string }).delta).join('')).toBe('Hello friend');
+      const completed = events.find((e) => e.type === 'completed');
+      expect(completed).toBeDefined();
+    });
+  });
+
+  it('without a key it answers from the mock instead of calling Groq', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const res = await gateway.generate({ model: 'qwen/qwen3.8-27b', messages: [{ role: 'user', content: 'hello' }] }, 'groq');
       expect(res.provider).toBe('groq');
-      return;
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
     }
-
-    const res = await gateway.generate(
-      {
-        model: 'qwen/qwen3.8-27b',
-        messages: [{ role: 'user', content: 'Say hello in 3 words' }],
-      },
-      'groq'
-    );
-
-    expect(res.provider).toBe('groq');
-    expect(res.content.length).toBeGreaterThan(0);
-    expect(res.usage.totalTokens).toBeGreaterThan(0);
-  }, 15000);
-
-  it('streams text chunks using Groq when API key is provided', async () => {
-    const events = [];
-    for await (const evt of gateway.stream(
-      {
-        model: 'qwen/qwen3.8-27b',
-        messages: [{ role: 'user', content: 'Say hello in 2 words' }],
-      },
-      'groq'
-    )) {
-      events.push(evt);
-    }
-
-    expect(events.length).toBeGreaterThan(1);
-    expect(events[0]?.type).toBe('started');
-    const deltas = events.filter((e) => e.type === 'delta');
-    expect(deltas.length).toBeGreaterThan(0);
-    const completed = events.find((e) => e.type === 'completed');
-    expect(completed).toBeDefined();
-  }, 15000);
+  });
 });

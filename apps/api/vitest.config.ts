@@ -43,6 +43,8 @@ export default defineConfig({
       OPENAI_API_KEY: '',
       MISTRAL_API_KEY: '',
       ANTHROPIC_API_KEY: '',
+      GROQ_API_KEY: '',
+      XAI_API_KEY: '',
       BILLING_SIMULATED_PROVIDERS: 'true',
     },
     sequence: {

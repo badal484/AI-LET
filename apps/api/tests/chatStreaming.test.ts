@@ -1,3 +1,4 @@
+import { withoutPaywall } from './fixtures.js';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -6,6 +7,7 @@ import { redis } from '../src/infrastructure/redis/redis.js';
 import { signAccessToken } from '../src/security/tokens.js';
 
 describe('Chat Streaming & Conversation Engine Integration Tests', () => {
+  withoutPaywall();
   const app = createApp();
 
   let userId: string;

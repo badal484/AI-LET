@@ -1,3 +1,4 @@
+import { afterAll, beforeAll } from 'vitest';
 import crypto from 'crypto';
 import { prisma } from '../src/infrastructure/database/prisma.js';
 import { hashToken, signAccessToken, signAdminToken } from '../src/security/tokens.js';
@@ -77,4 +78,20 @@ export async function adminToken(admin: { id: string; email: string }, roles: st
     data: { adminId: admin.id, sessionTokenHash: hashToken(rid(24)), expiresAt: new Date(Date.now() + 8 * 3_600_000) },
   });
   return signAdminToken({ adminId: admin.id, email: admin.email, roles, permissions, sessionId: session.id });
+}
+
+/**
+ * For tests about chat itself, not billing: payment limits off in this file (by default there is no free plan,
+ * so a plain test user's first message would get the paywall). Billing tests cover the limits.
+ */
+export function withoutPaywall() {
+  let before: string | undefined;
+  beforeAll(() => {
+    before = process.env['BILLING_ENFORCE_LIMITS'];
+    process.env['BILLING_ENFORCE_LIMITS'] = 'false';
+  });
+  afterAll(() => {
+    if (before === undefined) delete process.env['BILLING_ENFORCE_LIMITS'];
+    else process.env['BILLING_ENFORCE_LIMITS'] = before;
+  });
 }
