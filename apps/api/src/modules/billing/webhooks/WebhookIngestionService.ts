@@ -1,3 +1,4 @@
+import { revokeRefunded } from '../razorpay/razorpay.service.js';
 import { prisma } from '../../../infrastructure/database/prisma.js';
 import { BillingProviderType } from '@ai-companion/types';
 import { BillingProviderFactory } from '../providers/BillingProviderFactory.js';
@@ -104,7 +105,18 @@ export class WebhookIngestionService {
     currentPeriodEnd?: Date;
     subscriptionStatus?: string;
     userId?: string;
+    providerTransactionId?: string;
   }) {
+    if (parsed.eventType === 'VOIDED' && parsed.providerTransactionId) {
+      const tx = await prisma.purchaseTransaction.findFirst({
+        where: { providerTransactionId: parsed.providerTransactionId, status: 'SUCCEEDED' },
+      });
+      if (!tx) return;
+      await prisma.purchaseTransaction.update({ where: { id: tx.id }, data: { status: 'REFUNDED', refundedAt: new Date() } });
+      await revokeRefunded(tx);
+      await EntitlementService.invalidateUserEntitlementsCache(tx.userId);
+      return;
+    }
     if (!parsed.providerSubscriptionId) return;
 
     if (parsed.eventType.includes('RENEW') || parsed.eventType.includes('invoice.payment_succeeded')) {

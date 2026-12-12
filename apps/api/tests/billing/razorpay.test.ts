@@ -246,6 +246,37 @@ describe('webhooks keep Premium in step with the bank', () => {
     expect(await prisma.purchaseTransaction.count({ where: { userId: u.id, amountMinorUnits: 49900 } })).toBe(1);
   });
 
+  it('the ₹1 day lasts until the first ₹499 is due', async () => {
+    const { u, subId } = await premiumUser();
+    const sub = await prisma.billingSubscription.findUniqueOrThrow({ where: { providerSubscriptionId: subId } });
+    expect(sub.trialEnd!.getTime()).toBe(Number(subs.get(subId)!['start_at']) * 1000);
+    expect(await hasPremium(u.id)).toBe(true);
+  });
+
+  it('a "charged" event before the ₹1 is confirmed does not turn the ₹1 into a month', async () => {
+    const u = await createUser({ verified: true });
+    const s = await startPremium(u);
+    const now = Math.floor(Date.now() / 1000);
+    await webhook('subscription.charged', {
+      subscription: { entity: { id: s.subscriptionId, status: 'active', current_start: now, current_end: now + 30 * 86_400 } },
+      payment: { entity: { id: `pay_E${RUN}${++seq}`, amount: 100, currency: 'INR', status: 'captured', created_at: now } },
+    }).expect(200);
+    const sub = await prisma.billingSubscription.findUniqueOrThrow({ where: { providerSubscriptionId: s.subscriptionId } });
+    expect(sub.status).toBe('INCOMPLETE');
+    expect(await hasPremium(u.id)).toBe(false);
+  });
+
+  it('a full refund of Premium ends it and stops the debits; a partial refund changes nothing', async () => {
+    const { u, subId } = await premiumUser();
+    const tx = await prisma.purchaseTransaction.findFirstOrThrow({ where: { userId: u.id, provider: 'RAZORPAY' } });
+    const refund = (amount: number) => webhook('refund.processed', { refund: { entity: { id: `rfnd_${++seq}`, payment_id: tx.providerTransactionId, amount, created_at: Math.floor(Date.now() / 1000) } } });
+    await refund(50).expect(200);
+    expect(await hasPremium(u.id)).toBe(true);
+    await refund(tx.amountMinorUnits).expect(200);
+    expect(await hasPremium(u.id)).toBe(false);
+    expect(subs.get(subId)!['status']).toBe('cancelled');
+  });
+
   it('when every retry of a debit fails, Premium stops', async () => {
     const { u, subId } = await premiumUser();
     await webhook('subscription.halted', { subscription: { entity: { id: subId, status: 'halted' } } }).expect(200);
@@ -267,6 +298,22 @@ describe('coin packs (one-time UPI payments)', () => {
     const before = res.body.data.coins as number;
     const again = await request(app).post('/api/v1/billing/razorpay/confirm').set(auth(u)).send(body);
     expect(again.body.data.coins).toBe(before);
+  });
+
+  it('a refunded pack takes back the coins that are left (never below zero)', async () => {
+    const u = await createUser({ verified: true });
+    const start = await request(app).post('/api/v1/billing/razorpay/coins').set(auth(u)).send({ packId: 'coins_100' });
+    const orderId = start.body.data.orderId as string;
+    const paid = payOrder(orderId);
+    const res = await request(app).post('/api/v1/billing/razorpay/confirm').set(auth(u)).send({ kind: 'coins', orderId, ...paid });
+    const coins = res.body.data.coins as number;
+    await webhook('refund.processed', { refund: { entity: { id: `rfnd_${++seq}`, payment_id: paid.paymentId, amount: 4900, created_at: 1 } } }).expect(200);
+    const after = await request(app).get('/api/v1/billing/credits/wallet').set(auth(u));
+    const left = after.body.data?.availableBalance ?? (await prisma.creditWallet.findUniqueOrThrow({ where: { userId: u.id } })).availableBalance;
+    expect(left).toBe(Math.max(0, coins - 100));
+    // Sent again: taken once.
+    await webhook('refund.processed', { refund: { entity: { id: `rfnd_${++seq}`, payment_id: paid.paymentId, amount: 4900, created_at: 1 } } }).expect(200);
+    expect((await prisma.creditWallet.findUniqueOrThrow({ where: { userId: u.id } })).availableBalance).toBe(Math.max(0, coins - 100));
   });
 
   it('refuse an unknown pack and a payment for less than the price', async () => {

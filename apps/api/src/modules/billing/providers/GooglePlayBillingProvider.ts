@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { BillingProviderType, SubscriptionStatus } from '@ai-companion/types';
 import { logger } from '../../../config/logger.js';
 import type { IBillingProvider, ParsedWebhookResult, RestoredPurchaseItem, VerifiedPurchaseResult, WebhookEventPayload } from './IBillingProvider.js';
-import { acknowledgeSubscription, consumeProduct, getProductPurchase, getSubscription, type PlaySubscription } from './googlePlayApi.js';
+import { acknowledgeSubscription, getProductPurchase, getSubscription, type PlaySubscription } from './googlePlayApi.js';
 
 /**
  * The Play catalog this app sells (create the same IDs in Play Console → Monetize):
@@ -70,7 +70,8 @@ export class GooglePlayBillingProvider implements IBillingProvider {
         const p = await getProductPurchase(params.productId, token);
         if (p.purchaseState !== 0) return fail(`pack purchaseState ${p.purchaseState}`);
         if (p.consumptionState === 1) return fail('pack already consumed');
-        await consumeProduct(params.productId, token);
+        // Not consumed here: the coins are credited first, then consumePlayPack() (a consumed pack can't be
+        // verified again, so consuming before crediting could leave someone paid with no coins).
         return {
           isValid: true,
           provider: 'google',
@@ -79,7 +80,7 @@ export class GooglePlayBillingProvider implements IBillingProvider {
           currency: 'INR',
           amountMinorUnits: pack.amountMinorUnits,
           paymentStatus: 'SUCCEEDED',
-          rawPayload: { kind: 'pack', coins: pack.coins, obfuscatedAccountId: p.obfuscatedExternalAccountId, test: p.purchaseType === 0 },
+          rawPayload: { kind: 'pack', coins: pack.coins, obfuscatedAccountId: p.obfuscatedExternalAccountId, test: p.purchaseType === 0, consumed: false },
         };
       }
 
@@ -143,9 +144,21 @@ export class GooglePlayBillingProvider implements IBillingProvider {
       const data = JSON.parse(Buffer.from(body.message?.data ?? '', 'base64').toString('utf8')) as {
         packageName?: string;
         subscriptionNotification?: { notificationType?: number; purchaseToken?: string };
+        voidedPurchaseNotification?: { purchaseToken?: string; orderId?: string; productType?: number; refundType?: number };
         testNotification?: unknown;
       };
       const eventId = body.message?.messageId ?? event.eventId;
+      // A refund or chargeback through Google Play (coin pack or subscription): what it bought is taken back.
+      const voided = data.voidedPurchaseNotification;
+      if (voided?.orderId && data.packageName === process.env['GOOGLE_PLAY_PACKAGE_NAME']) {
+        return {
+          isValidSignature: true,
+          providerEventId: eventId,
+          eventType: 'VOIDED',
+          providerTransactionId: voided.orderId,
+          metadata: { productType: voided.productType, refundType: voided.refundType },
+        };
+      }
       const token = data.subscriptionNotification?.purchaseToken;
       if (data.packageName !== process.env['GOOGLE_PLAY_PACKAGE_NAME'] || !token) {
         return { isValidSignature: Boolean(data.testNotification), providerEventId: eventId, eventType: 'TEST' };

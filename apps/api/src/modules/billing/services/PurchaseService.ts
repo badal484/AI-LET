@@ -11,6 +11,7 @@ import { BadRequestError, NotFoundError } from '../../../shared/errors/AppError.
 import { ErrorCode } from '@ai-companion/config';
 import { BillingProviderFactory } from '../providers/BillingProviderFactory.js';
 import { EntitlementService } from '../entitlements/EntitlementService.js';
+import { consumeProduct } from '../providers/googlePlayApi.js';
 import { CreditWalletService } from '../credits/CreditWalletService.js';
 import { logger } from '../../../config/logger.js';
 import { Realtime } from '../../../infrastructure/realtime/realtime.js';
@@ -43,8 +44,10 @@ export class PurchaseService {
     }
 
     // 1. Idempotency Check: check if provider transaction ID or idempotency key already processed
+    // Only a purchase that went through counts (a failed attempt, e.g. a Google API blip, must not block a retry).
     const existingTransaction = await prisma.purchaseTransaction.findFirst({
       where: {
+        status: { not: 'FAILED' },
         OR: [
           { providerTransactionId: request.transactionId },
           ...(request.idempotencyKey ? [{ idempotencyKey: request.idempotencyKey }] : []),
@@ -64,6 +67,7 @@ export class PurchaseService {
 
     if (existingTransaction) {
       logger.info(`Transaction ${request.transactionId} already processed for user ${userId}`);
+      await this.finishPlayPack(userId, request, existingTransaction);
       const effective = await EntitlementService.getEffectiveEntitlements(userId);
       return {
         success: true,
@@ -93,13 +97,14 @@ export class PurchaseService {
         data: {
           userId,
           provider: request.provider.toUpperCase() as any,
-          providerTransactionId: request.transactionId,
+          // Its own id, so a later successful check of the same purchase can still be recorded.
+          providerTransactionId: `failed_${request.transactionId}_${Date.now().toString(36)}`,
           productId: request.productId,
           amountMinorUnits: request.priceAmountMinorUnits || 0,
           currency: (request.currency || 'USD') as any,
           status: 'FAILED',
           rawReceiptData: request.receiptData,
-          metadata: verified.rawPayload as any,
+          metadata: { ...(verified.rawPayload as object), attemptedTransactionId: request.transactionId } as any,
         },
       }).catch((err) => logger.warn('Failed to record failed transaction:', err));
 
@@ -123,13 +128,14 @@ export class PurchaseService {
     // Google gives each purchase an order id; that's what is stored. A purchase checked again (restore, retry,
     // a second tap) was looked up by its token above — look it up by the verified id too before recording it.
     const recorded = await prisma.purchaseTransaction.findFirst({
-      where: { providerTransactionId: verified.providerTransactionId },
+      where: { providerTransactionId: verified.providerTransactionId, status: { not: 'FAILED' } },
       include: { subscription: { include: { plan: true } } },
     });
     if (recorded) {
       if (recorded.userId !== userId) {
         throw new BadRequestError('This purchase belongs to a different account.', ErrorCode.PURCHASE_VERIFICATION_FAILED);
       }
+      await this.finishPlayPack(userId, request, recorded);
       const effective = await EntitlementService.getEffectiveEntitlements(userId);
       return {
         success: true,
@@ -166,6 +172,7 @@ export class PurchaseService {
         referenceType: 'PURCHASE',
         referenceId: transaction.id,
       });
+      await this.finishPlayPack(userId, request, transaction);
       const effective = await EntitlementService.getEffectiveEntitlements(userId);
       return { success: true, status: 'VERIFIED', subscription: null, entitlements: effective.activeEntitlementsList, creditsGranted: coins };
     }
@@ -288,6 +295,35 @@ export class PurchaseService {
       entitlements: effective.activeEntitlementsList,
       creditsGranted: creditsGranted > 0 ? creditsGranted : undefined,
     };
+  }
+
+  /**
+   * A Google Play coin pack, once recorded: make sure its coins are credited (idempotent — covers a crash between
+   * recording and crediting), then consume it with Google so it can be bought again. A consume that fails is
+   * harmless: the app re-sends unconsumed purchases (Restore / next launch) and lands here again.
+   */
+  private static async finishPlayPack(
+    userId: string,
+    request: PurchaseVerificationRequest,
+    tx: { id: string; userId: string; status: string; providerTransactionId: string | null; metadata: unknown },
+  ) {
+    const meta = (tx.metadata ?? {}) as { kind?: string; coins?: number };
+    if (request.provider !== 'google' || meta.kind !== 'pack' || tx.status !== 'SUCCEEDED' || tx.userId !== userId) return;
+    const coins = Number(meta.coins) || 0;
+    if (coins > 0 && tx.providerTransactionId) {
+      await CreditWalletService.grantCredits({
+        userId,
+        amount: coins,
+        type: 'PURCHASE',
+        idempotencyKey: `message_pack_${tx.providerTransactionId}`,
+        description: `${coins} coins`,
+        referenceType: 'PURCHASE',
+        referenceId: tx.id,
+      });
+    }
+    await consumeProduct(request.productId, request.receiptData).catch((err) =>
+      logger.warn(`[Billing] Consuming Play pack ${tx.id} failed (will retry on restore): ${err instanceof Error ? err.message : 'Unknown'}`),
+    );
   }
 
   /**

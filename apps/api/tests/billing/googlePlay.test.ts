@@ -56,11 +56,19 @@ describe('Google Play purchases', () => {
     expect((await new GooglePlayBillingProvider().verifyPurchase({ receiptData: 't', productId: 'companion_premium', transactionId: 't' })).isValid).toBe(false);
   });
 
-  it('a message pack is consumed and marked as a pack', async () => {
-    const r = await new GooglePlayBillingProvider().verifyPurchase({ receiptData: 'pt', productId: 'messages_100', transactionId: 'pt' });
+  it('a coin pack is marked as a pack but NOT consumed while checking (coins are credited first)', async () => {
+    vi.mocked(api.consumeProduct).mockClear();
+    const r = await new GooglePlayBillingProvider().verifyPurchase({ receiptData: 'pt', productId: 'coins_100', transactionId: 'pt' });
     expect(r.isValid).toBe(true);
     expect((r.rawPayload as { kind: string }).kind).toBe('pack');
-    expect(api.consumeProduct).toHaveBeenCalledWith('messages_100', 'pt');
+    expect(api.consumeProduct).not.toHaveBeenCalled();
+  });
+
+  it('a refund/chargeback notification (voided purchase) is read as VOIDED with its order id', async () => {
+    const data = { packageName: 'com.aicompanionmobile', voidedPurchaseNotification: { purchaseToken: 'pt', orderId: 'GPA.void-1', productType: 2, refundType: 1 } };
+    const rawBody = Buffer.from(JSON.stringify({ message: { messageId: 'm-void', data: Buffer.from(JSON.stringify(data)).toString('base64') } }));
+    const r = await new GooglePlayBillingProvider().verifyAndParseWebhook({ eventId: 'e', eventType: 'webhook', provider: 'google', rawBody } as never);
+    expect(r).toMatchObject({ isValidSignature: true, eventType: 'VOIDED', providerTransactionId: 'GPA.void-1' });
   });
 
   it('a Play notification re-reads the real state (cancel → keeps access to period end)', async () => {

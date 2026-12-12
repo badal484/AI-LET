@@ -45,6 +45,8 @@ export const RAZORPAY_PREMIUM = { monthlyMinorUnits: 49_900, firstDayMinorUnits:
 const ONE_TIME_PACKS = ['coins_100', 'coins_330', 'coins_1000'] as const;
 /** Premium stays on this long past a due date while that day's auto-debit goes through. */
 const CHARGE_GRACE_MS = 6 * 3_600_000;
+/** Fallback for the trial's end when Razorpay's record has no charge date. */
+const TRIAL_SECONDS = 86_400;
 const RETRY_GRACE_MS = 3 * 86_400_000;
 
 const sec = (unix: number | null | undefined) => (unix ? new Date(unix * 1000) : null);
@@ -185,16 +187,13 @@ export async function startPremium(userId: string, opts: { googleToken?: string 
   if (!plan) throw new NotFoundError('Premium is not set up yet.');
 
   const eligibleForTrial = !(await hasUsedTrial(userId));
-  const midnight = nextMidnightIst();
   const nowSec = Math.floor(Date.now() / 1000);
-  const midnightSec = Math.floor(midnight.getTime() / 1000);
-  // Razorpay requires start_at to be at least 15 minutes (900s) in the future.
-  // For trial users: ₹1 today, monthly ₹499 starts at next midnight IST.
-  // For regular subscribers: ₹499 today (1st month), recurring ₹499 starts 30 days later.
-  // (Both use upfront addons so Razorpay charges the exact amount immediately instead of showing a confusing ₹5 mandate token).
-  const startAt = eligibleForTrial
-    ? (midnightSec - nowSec >= 900 ? midnightSec : midnightSec + 86_400)
-    : nowSec + 30 * 86_400;
+  // Owner's decision (20 Oct 2026): the ₹1 covers today, until midnight IST; the monthly ₹499 starts then.
+  // Razorpay needs start_at at least 15 minutes ahead, so within 15 minutes of midnight it is the next midnight.
+  // Regular: ₹499 now for the 1st month, monthly after 30 days.
+  // Both use upfront addons so Razorpay charges the exact amount now instead of a confusing ₹5 mandate token.
+  const midnightSec = Math.floor(nextMidnightIst().getTime() / 1000);
+  const startAt = eligibleForTrial ? (midnightSec - nowSec >= 900 ? midnightSec : midnightSec + 86_400) : nowSec + 30 * 86_400;
 
   const addons = eligibleForTrial
     ? [{ item: { name: 'Loveek Premium · today', amount: RAZORPAY_PREMIUM.firstDayMinorUnits, currency: 'INR' } }]
@@ -288,6 +287,23 @@ export async function confirm(userId: string, input: ConfirmInput) {
   return { premium: await hasPremium(userId), coins: (await CreditWalletService.getWalletSummary(userId)).availableBalance };
 }
 
+/** Premium from the first payment: a trial until the first ₹499 is due, or the first month. */
+function activationData(isTrial: boolean, firstCharge: Date): Prisma.BillingSubscriptionUpdateInput {
+  return {
+    status: isTrial ? 'TRIALING' : 'ACTIVE',
+    trialStart: isTrial ? new Date() : null,
+    trialEnd: isTrial ? firstCharge : null,
+    currentPeriodStart: new Date(),
+    // A little time past the due date while that debit goes through (renewal/pending webhooks take over).
+    currentPeriodEnd: isTrial
+      ? new Date(firstCharge.getTime() + CHARGE_GRACE_MS)
+      : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
+    cancelAtPeriodEnd: false,
+    cancelledAt: null,
+    endedAt: null,
+  };
+}
+
 /** The ₹1 that set up Autopay: Premium until the first ₹499 is due (plus a little time for that debit). */
 async function activateFirstPayment(localSubId: string, payment: RzpPayment) {
   if (!['authorized', 'captured'].includes(payment.status)) {
@@ -299,8 +315,7 @@ async function activateFirstPayment(localSubId: string, payment: RzpPayment) {
     throw new BadRequestError('This payment belongs to a different account.', ErrorCode.PURCHASE_VERIFICATION_FAILED);
   }
   const isTrial = (local.metadata as { isTrial?: boolean } | null)?.isTrial ?? true;
-  const trialEnd = nextMidnightIst();
-  const firstCharge = sec(remote.charge_at ?? remote.start_at) ?? (isTrial ? trialEnd : new Date(Date.now() + 30 * 86_400_000));
+  const firstCharge = sec(remote.charge_at ?? remote.start_at) ?? new Date(Date.now() + (isTrial ? TRIAL_SECONDS * 1000 : 30 * 86_400_000));
   const googleToken = (local.metadata as { googleToken?: string } | null)?.googleToken;
 
   const existingTx = await prisma.purchaseTransaction.findUnique({ where: { providerTransactionId: payment.id } });
@@ -308,18 +323,7 @@ async function activateFirstPayment(localSubId: string, payment: RzpPayment) {
     if (local.status === 'INCOMPLETE') {
       await prisma.billingSubscription.update({
         where: { id: local.id },
-        data: {
-          status: isTrial ? 'TRIALING' : 'ACTIVE',
-          trialStart: isTrial ? new Date() : null,
-          trialEnd: isTrial ? trialEnd : null,
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: isTrial
-            ? trialEnd
-            : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
-          cancelAtPeriodEnd: false,
-          cancelledAt: null,
-          endedAt: null,
-        },
+        data: activationData(isTrial, firstCharge),
       });
       await EntitlementService.invalidateUserEntitlementsCache(local.userId);
     }
@@ -331,18 +335,7 @@ async function activateFirstPayment(localSubId: string, payment: RzpPayment) {
     await prisma.$transaction(async (db) => {
       await db.billingSubscription.update({
         where: { id: local.id },
-        data: {
-          status: isTrial ? 'TRIALING' : 'ACTIVE',
-          trialStart: isTrial ? new Date() : null,
-          trialEnd: isTrial ? trialEnd : null,
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: isTrial
-            ? trialEnd
-            : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
-          cancelAtPeriodEnd: false,
-          cancelledAt: null,
-          endedAt: null,
-        },
+        data: activationData(isTrial, firstCharge),
       });
       const tx = await db.purchaseTransaction.create({
         data: {
@@ -363,18 +356,7 @@ async function activateFirstPayment(localSubId: string, payment: RzpPayment) {
     if ((err as { code?: string }).code === 'P2002') {
       await prisma.billingSubscription.update({
         where: { id: local.id },
-        data: {
-          status: isTrial ? 'TRIALING' : 'ACTIVE',
-          trialStart: isTrial ? new Date() : null,
-          trialEnd: isTrial ? trialEnd : null,
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: isTrial
-            ? trialEnd
-            : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
-          cancelAtPeriodEnd: false,
-          cancelledAt: null,
-          endedAt: null,
-        },
+        data: activationData(isTrial, firstCharge),
       }).catch(() => undefined);
       await EntitlementService.invalidateUserEntitlementsCache(local.userId);
       return;
@@ -394,8 +376,7 @@ async function activateSubscriptionWithoutPayment(localSubId: string, remote: Rz
     throw new BadRequestError('This payment belongs to a different account.', ErrorCode.PURCHASE_VERIFICATION_FAILED);
   }
   const isTrial = (local.metadata as { isTrial?: boolean } | null)?.isTrial ?? true;
-  const trialEnd = nextMidnightIst();
-  const firstCharge = sec(remote.charge_at ?? remote.start_at) ?? (isTrial ? trialEnd : new Date(Date.now() + 30 * 86_400_000));
+  const firstCharge = sec(remote.charge_at ?? remote.start_at) ?? new Date(Date.now() + (isTrial ? TRIAL_SECONDS * 1000 : 30 * 86_400_000));
   const googleToken = (local.metadata as { googleToken?: string } | null)?.googleToken;
   const fallbackTxId = `rzp_sub_${remote.id}`;
 
@@ -403,18 +384,7 @@ async function activateSubscriptionWithoutPayment(localSubId: string, remote: Rz
     await prisma.$transaction(async (db) => {
       await db.billingSubscription.update({
         where: { id: local.id },
-        data: {
-          status: isTrial ? 'TRIALING' : 'ACTIVE',
-          trialStart: isTrial ? new Date() : null,
-          trialEnd: isTrial ? trialEnd : null,
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: isTrial
-            ? trialEnd
-            : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
-          cancelAtPeriodEnd: false,
-          cancelledAt: null,
-          endedAt: null,
-        },
+        data: activationData(isTrial, firstCharge),
       });
       await db.purchaseTransaction.create({
         data: {
@@ -434,18 +404,7 @@ async function activateSubscriptionWithoutPayment(localSubId: string, remote: Rz
     if ((err as { code?: string }).code === 'P2002') {
       await prisma.billingSubscription.update({
         where: { id: local.id },
-        data: {
-          status: isTrial ? 'TRIALING' : 'ACTIVE',
-          trialStart: isTrial ? new Date() : null,
-          trialEnd: isTrial ? trialEnd : null,
-          currentPeriodStart: new Date(),
-          currentPeriodEnd: isTrial
-            ? trialEnd
-            : new Date(Math.max(firstCharge.getTime(), Date.now() + 28 * 86_400_000) + CHARGE_GRACE_MS),
-          cancelAtPeriodEnd: false,
-          cancelledAt: null,
-          endedAt: null,
-        },
+        data: activationData(isTrial, firstCharge),
       }).catch(() => undefined);
       await EntitlementService.invalidateUserEntitlementsCache(local.userId);
       return;
@@ -715,7 +674,7 @@ async function applyEvent(body: RzpWebhook) {
       return;
     case 'refund.processed': {
       const refund = body.payload.refund?.entity;
-      if (refund) await recordRefund(refund.payment_id, sec(refund.created_at) ?? new Date());
+      if (refund) await recordRefund(refund.payment_id, sec(refund.created_at) ?? new Date(), refund.amount);
       return;
     }
     default:
@@ -731,6 +690,9 @@ async function setStatus(localId: string, userId: string, data: Prisma.BillingSu
 /** A monthly ₹499 went through: Premium for the new cycle, and the sale is reported to Google as a renewal. */
 async function recordRenewal(localId: string, sub: RzpSubscription, payment: RzpPayment) {
   const local = await prisma.billingSubscription.findUniqueOrThrow({ where: { id: localId } });
+  // Not started yet: the first payment activates it (with the trial's real length). Treating an early "charged"
+  // event as a renewal would give a ₹1 payment a full month.
+  if (local.status === 'INCOMPLETE') return;
   const end = sec(sub.current_end) ?? new Date(Date.now() + 30 * 86_400_000);
   let txId = '';
   try {
@@ -768,13 +730,49 @@ async function recordRenewal(localId: string, sub: RzpSubscription, payment: Rzp
   await reportSale(txId).catch(() => undefined);
 }
 
-async function recordRefund(paymentId: string, at: Date) {
+async function recordRefund(paymentId: string, at: Date, refundedMinor?: number) {
   const tx = await prisma.purchaseTransaction.findUnique({ where: { providerTransactionId: paymentId } });
   if (!tx || tx.status === 'REFUNDED') return;
+  // A partial refund (a goodwill credit) changes nothing else; a full one takes back what it bought.
+  if (refundedMinor !== undefined && refundedMinor < tx.amountMinorUnits) {
+    await prisma.purchaseTransaction.update({ where: { id: tx.id }, data: { metadata: { ...((tx.metadata ?? {}) as object), partialRefundMinor: refundedMinor } } });
+    return;
+  }
   await prisma.purchaseTransaction.update({ where: { id: tx.id }, data: { status: 'REFUNDED', refundedAt: at } });
+  await revokeRefunded(tx).catch((err) => logger.error(`Taking back refunded purchase ${tx.id} failed: ${(err as Error).message}`));
   const google = (tx.metadata as { google?: { status?: string } } | null)?.google;
   if (google?.status === 'reported' && googlePlayConfigured()) {
     await refundExternalTransaction(tx.id, at).catch((err) => logger.warn(`Google refund report failed for ${tx.id}: ${(err as Error).message}`));
+  }
+}
+
+/**
+ * The money went back (a refund or chargeback, UPI or Google Play), so what it bought goes too: a coin pack's coins (as many as are left — spent coins can't be
+ * taken back), or Premium (ended now, no more debits).
+ */
+export async function revokeRefunded(tx: { id: string; userId: string; subscriptionId: string | null; metadata: unknown }) {
+  const meta = (tx.metadata ?? {}) as { kind?: string; coins?: number };
+  // 'coins' = a UPI pack, 'pack' = a Google Play pack.
+  if ((meta.kind === 'coins' || meta.kind === 'pack') && meta.coins) {
+    const balance = (await CreditWalletService.getWalletSummary(tx.userId)).availableBalance;
+    const take = Math.min(balance, meta.coins);
+    if (take > 0) {
+      await CreditWalletService.consumeCredits({
+        userId: tx.userId,
+        amount: take,
+        idempotencyKey: `refund_${tx.id}`,
+        description: 'Coins refunded',
+        referenceType: 'REFUND',
+        referenceId: tx.id,
+      });
+    }
+    return;
+  }
+  if (tx.subscriptionId) {
+    const sub = await prisma.billingSubscription.findUnique({ where: { id: tx.subscriptionId } });
+    if (!sub) return;
+    if (sub.provider === 'RAZORPAY' && sub.providerSubscriptionId) await cancelSubscriptionRemote(sub.providerSubscriptionId);
+    await setStatus(sub.id, sub.userId, { status: 'EXPIRED', currentPeriodEnd: new Date(), endedAt: new Date(), cancelledAt: sub.cancelledAt ?? new Date() });
   }
 }
 

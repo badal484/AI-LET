@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { getSetting } from '../console/appSettings.js';
 import { prisma } from '../../infrastructure/database/prisma.js';
 import { redis, incrWithTtl } from '../../infrastructure/redis/redis.js';
@@ -29,6 +30,8 @@ export interface AllowanceResult {
    */
   reason?: 'free_limit' | 'fair_use' | 'verify_email' | 'daily_cap';
   resetsAt: string;
+  /** What this message used, so it can be given back if no reply comes (blocked by safety): the day's count, coins. */
+  charge?: { day: string; counted: boolean; coins: number };
 }
 
 // From the admin console's settings (env values are the defaults).
@@ -102,7 +105,7 @@ export async function useMessage(userId: string, _text?: string): Promise<Allowa
 
     const counterKey = `msgs:${userId}:${key}`;
     const used = await incrWithTtl(counterKey, 2 * 86_400);
-    if (used <= limit) return { allowed: true, premium, used, limit, ...base };
+    if (used <= limit) return { allowed: true, premium, used, limit, ...base, charge: { day: key, counted: true, coins: 0 } };
 
     // Over today's plan limit with payments on: coins pay for one more message (COINS_PER_EXTRA_MESSAGE each).
     if (rule === 'plan') {
@@ -112,11 +115,20 @@ export async function useMessage(userId: string, _text?: string): Promise<Allowa
         await CreditWalletService.consumeCredits({
           userId,
           amount: COINS_PER_EXTRA_MESSAGE,
-          idempotencyKey: `msg_${userId}_${key}_${used}`,
+          // One key per message (not per count: a message given back would let the next one reuse it for free).
+          idempotencyKey: `msg_${userId}_${key}_${randomUUID()}`,
           description: 'Extra message (message pack)',
           referenceType: 'MESSAGE',
         });
-        return { allowed: true, premium, used, limit, credits: credits - COINS_PER_EXTRA_MESSAGE, ...base };
+        return {
+          allowed: true,
+          premium,
+          used,
+          limit,
+          credits: credits - COINS_PER_EXTRA_MESSAGE,
+          ...base,
+          charge: { day: key, counted: true, coins: COINS_PER_EXTRA_MESSAGE },
+        };
       }
     }
     await redis.decr(counterKey); // a blocked message doesn't use up tomorrow's room
@@ -125,6 +137,30 @@ export async function useMessage(userId: string, _text?: string): Promise<Allowa
   } catch (err) {
     logger.warn(`Message allowance check failed (allowing): ${err instanceof Error ? err.message : 'Unknown'}`);
     return { allowed: true, premium: false, used: 0, limit: (await limits().catch(() => ({ free: 0 }))).free, ...base };
+  }
+}
+
+/**
+ * Gives back what a message used when it got no reply because safety blocked it (or sent crisis support instead):
+ * the day's count, and any coins it cost. Never throws.
+ */
+export async function giveBackMessage(userId: string, allowance: AllowanceResult | null | undefined): Promise<void> {
+  const charge = allowance?.charge;
+  if (!charge) return;
+  try {
+    if (charge.counted) await redis.decr(`msgs:${userId}:${charge.day}`);
+    if (charge.coins > 0) {
+      await CreditWalletService.grantCredits({
+        userId,
+        amount: charge.coins,
+        type: 'ADJUSTMENT',
+        idempotencyKey: `msg_back_${userId}_${randomUUID()}`,
+        description: 'Message not sent — coins back',
+        referenceType: 'MESSAGE',
+      });
+    }
+  } catch (err) {
+    logger.warn(`Giving back a message failed: ${err instanceof Error ? err.message : 'Unknown'}`);
   }
 }
 
