@@ -35,6 +35,7 @@ import { UserGoalService } from '../../characters/engine/UserGoalService.js';
 import { CharacterRuntimeSnapshotService } from '../../characters/engine/CharacterRuntimeSnapshotService.js';
 import { chatAIRoutes, needsStrongModel, platformChatRouting } from '../../ai/routing/aiRoutes.js';
 import { getSetting } from '../../console/appSettings.js';
+import { localizeSafetyText, regionFromTimezone } from '../../../shared/region.js';
 import { personaPackFor } from '../human/personaPacks/index.js';
 import { extendStoryInBackground, takeStoryBeat } from '../human/story.js';
 import { asksIfAI as asksIfAIQuestion, classifySituations } from '../human/situation.js';
@@ -814,6 +815,7 @@ export class StreamingChatService {
     // A task a mentor gives in this reply (hidden [[task: …]] line), remembered for follow-up.
     let newTask: string | undefined;
     let turnSituations: string[] = [];
+    const region = regionFromTimezone(conversation.user.profile?.timezone);
     if (!pack) {
       // Characters still on the legacy prompt: a crisis or an emergency still gets the right help.
       const safetyMoment = classifySituations(pendingText, null);
@@ -1204,6 +1206,8 @@ export class StreamingChatService {
 
     // Generate, retrying provider failures (quota spikes, overload) before giving up.
     if (reminder) request.systemPrompt += ReminderIntent.promptNote(reminder);
+    // Outside India, the helplines and emergency numbers in the prompt are that country's.
+    if (request.systemPrompt) request.systemPrompt = localizeSafetyText(request.systemPrompt, region);
     metrics.mode = style.mode;
     metrics.situations = turnSituations;
     metrics.mark('prepare');
@@ -1316,6 +1320,7 @@ export class StreamingChatService {
           romanOnly: !hindiScript && !hasDevanagari(pendingText),
           health: pack.mentor?.field === 'health',
           situations: turnSituations,
+          region,
           userText: pendingText,
           examples: pack.examples.flatMap((e) => e.her),
           herHour: localHourIn(pack.home?.timeZone ?? conversation.user.profile?.timezone),
@@ -1444,7 +1449,7 @@ export class StreamingChatService {
     }
     if (asksIfAI) bubbles = this.ensureAIDisclosure(bubbles);
     // A crisis or an emergency always ends with the real helpline, even if every draft missed it.
-    if (pack) bubbles = ensureSafetyLines(bubbles, turnSituations, pendingText, pack.gender);
+    if (pack) bubbles = ensureSafetyLines(bubbles, turnSituations, pendingText, pack.gender, region);
     // They text Hindi in Roman letters: a Devanagari slip ("chupचाप") is spelled out the way they write.
     if (!hindiScript && !hasDevanagari(pendingText)) bubbles = bubbles.map((b) => (hasDevanagari(b) ? romanizeDevanagari(b) : b));
     // Inline `python` shows up as raw backticks in a chat bubble — commands go in plain text (code blocks are
@@ -1811,7 +1816,7 @@ export class StreamingChatService {
     this.initSseResponse(res);
     this.emitSseEvent<StreamCrisisSupportPayload>(res, 'crisis.support', {
       conversationId: conversation.id,
-      messages: crisisSupportMessages(content ?? '', gender),
+      messages: crisisSupportMessages(content ?? '', gender, regionFromTimezone(conversation.user?.profile?.timezone ?? (await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } }).catch(() => null))?.timezone)),
     });
     this.emitSseEvent<StreamMessageFailedPayload>(res, 'message.failed', {
       conversationId: conversation.id,

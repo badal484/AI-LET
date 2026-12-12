@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { ErrorCode } from '@ai-companion/config';
 import { prisma } from '../../../infrastructure/database/prisma.js';
+import { upiAvailable } from '../../../shared/region.js';
 import { redis } from '../../../infrastructure/redis/redis.js';
 import { AppError, BadRequestError, NotFoundError } from '../../../shared/errors/AppError.js';
 import { logger } from '../../../config/logger.js';
@@ -105,6 +106,12 @@ export async function hasUsedTrial(userId: string): Promise<boolean> {
 }
 
 /** What the app needs to show Razorpay at all, plus the Premium screen's face. */
+/** UPI is for people in India (by their phone's timezone); everyone else pays through Google Play. */
+async function inIndia(userId: string): Promise<boolean> {
+  const p = await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } }).catch(() => null);
+  return upiAvailable(p?.timezone);
+}
+
 export async function razorpayClientConfig(userId?: string) {
   if (userId) {
     void reconcileIncompleteSubscription(userId).catch(() => undefined);
@@ -113,7 +120,7 @@ export async function razorpayClientConfig(userId?: string) {
   return {
     face: await paywallFace(userId),
     sideFaces: await paywallSideFaces(userId),
-    enabled: razorpayConfigured(),
+    enabled: razorpayConfigured() && (!userId || (await inIndia(userId))),
     keyId: razorpayConfigured() ? razorpayKeyId() : null,
     /** Google's choice screen (Play vs. Razorpay) is on once the app is enrolled in user choice billing. */
     userChoiceBilling: process.env['PLAY_USER_CHOICE_BILLING'] === 'true',
@@ -170,6 +177,7 @@ async function premiumPlanId(): Promise<string> {
 /** Premium: a Razorpay subscription — ₹1 now (sets up Autopay), ₹499 monthly from tomorrow. */
 export async function startPremium(userId: string, opts: { googleToken?: string } = {}) {
   requireConfigured();
+  if (!(await inIndia(userId))) throw new BadRequestError('UPI is only available in India — please pay with Google Play.');
   if (await hasPremium(userId)) {
     const existing = await prisma.billingSubscription.findFirst({
       where: {
@@ -235,6 +243,7 @@ export async function startPremium(userId: string, opts: { googleToken?: string 
 /** A coin pack: a one-time Razorpay order at the server's price. */
 export async function startCoinPack(userId: string, packId: string, opts: { googleToken?: string } = {}) {
   requireConfigured();
+  if (!(await inIndia(userId))) throw new BadRequestError('UPI is only available in India — please pay with Google Play.');
   if (!(ONE_TIME_PACKS as readonly string[]).includes(packId)) throw new BadRequestError('Unknown coin pack.');
   const pack = COIN_PACKS[packId]!;
   const order = await razorpayCall('starting a coin purchase', () => rzp<RzpOrder>('POST', '/orders', {

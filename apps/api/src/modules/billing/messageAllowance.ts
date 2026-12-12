@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { localDay } from '../../shared/region.js';
 import { getSetting } from '../console/appSettings.js';
 import { prisma } from '../../infrastructure/database/prisma.js';
 import { redis, incrWithTtl } from '../../infrastructure/redis/redis.js';
@@ -52,11 +53,20 @@ export function nextMidnightIst(now = new Date()): Date {
   return new Date(nextMidnightUtc);
 }
 
-/** The user's day in India (resets at midnight IST). */
-function istDay(now = new Date()): { key: string; resetsAt: Date } {
-  const ist = new Date(now.getTime() + 330 * 60_000);
-  const key = ist.toISOString().slice(0, 10);
-  return { key, resetsAt: nextMidnightIst(now) };
+/** Timezones read per message are kept for 10 minutes (the app updates it when the phone's timezone changes). */
+const tzCache = new Map<string, { tz: string | null; at: number }>();
+async function userTimezone(userId: string): Promise<string | null> {
+  const hit = tzCache.get(userId);
+  if (hit && Date.now() - hit.at < 600_000) return hit.tz;
+  const p = await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } }).catch(() => null);
+  if (tzCache.size > 50_000) tzCache.clear();
+  tzCache.set(userId, { tz: p?.timezone ?? null, at: Date.now() });
+  return p?.timezone ?? null;
+}
+
+/** The user's day: midnight in their own timezone (India and unknown: midnight IST, as before). */
+async function userDay(userId: string): Promise<{ key: string; resetsAt: Date }> {
+  return localDay(await userTimezone(userId).catch(() => null));
 }
 
 /** What one message past the daily limit costs (owner's decision, 19 Oct 2026: 2 coins ≈ ₹0.65 earned, above AI cost). */
@@ -86,7 +96,7 @@ async function needsVerification(userId: string): Promise<boolean> {
 
 /** Counts one message (call once per message they send). On an unexpected error it lets the message through (the daily AI spending cap is the backstop). */
 export async function useMessage(userId: string, _text?: string): Promise<AllowanceResult> {
-  const { key, resetsAt } = istDay();
+  const { key, resetsAt } = await userDay(userId);
   const base = { resetsAt: resetsAt.toISOString() };
   try {
     const premium = await hasPremium(userId);
@@ -166,7 +176,7 @@ export async function giveBackMessage(userId: string, allowance: AllowanceResult
 
 /** For the app: today's numbers without counting anything. */
 export async function allowanceStatus(userId: string): Promise<Omit<AllowanceResult, 'allowed' | 'reason'> & { enforced: boolean }> {
-  const { key, resetsAt } = istDay();
+  const { key, resetsAt } = await userDay(userId);
   const premium = await hasPremium(userId);
   const used = Number((await redis.get(`msgs:${userId}:${key}`).catch(() => null)) ?? 0);
   const wallet = await CreditWalletService.getWalletSummary(userId).catch(() => null);

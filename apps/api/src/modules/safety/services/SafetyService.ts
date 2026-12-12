@@ -24,7 +24,7 @@ export class SafetyService {
     },
     safety_redirect: {
       category: 'safety_redirect',
-      message: 'If you or someone you know is going through a difficult time or having thoughts of self-harm, please reach out. Call Tele-MANAS at 14416 or 1800-891-4416 (free, 24x7, in 20+ languages). If you are in immediate danger, call 112.',
+      message: 'If you or someone you know is going through a difficult time or having thoughts of self-harm, please reach out. India: Tele-MANAS 14416 (free, 24x7). US & Canada: call or text 988. UK & Ireland: Samaritans 116 123. Elsewhere: findahelpline.com lists free lines in every country. In immediate danger, call your local emergency number.',
       suggestedAction: 'CONTACT_SUPPORT',
     },
     unsupported_request: {

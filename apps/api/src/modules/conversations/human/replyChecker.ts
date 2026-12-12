@@ -1,4 +1,5 @@
 import { detectRequest } from './requests.js';
+import { type Region, safetyNumbers } from '../../../shared/region.js';
 import { ASKS_ABOUT_HER, isAboutHerself, isEnglish } from './userFirst.js';
 import { looksLikeUnfencedCode } from './codeBlocks.js';
 import { hasDevanagari } from './script.js';
@@ -181,6 +182,8 @@ export function checkReply(params: {
   health?: boolean;
   /** Safety moments whose key line must be in the reply (crisis → Tele-MANAS, emergency → 112/hospital). */
   situations?: string[];
+  /** Where the user is (helplines and emergency numbers differ by country). */
+  region?: Region;
   /** What they wrote — a Hinglish message gets a Hinglish reply. */
   userText?: string;
   /** Her example replies: they show her rhythm, and must never be pasted word for word. */
@@ -274,10 +277,11 @@ export function checkReply(params: {
   }
   if (params.mentor && promisesIncome(all)) problems.push('Never promise or guarantee income, views or results. Give realistic ranges and say results vary.');
   if (params.health) problems.push(...unsafeHealthAdvice(all));
-  if (params.situations?.includes('crisis') && !/14416|tele.?manas/i.test(all))
-    problems.push('They may be thinking of hurting themselves: stay with them, ask if they are safe right now, and give Tele-MANAS 14416 (free, 24x7).');
-  if (params.situations?.includes('emergency') && !/\b112\b|hospital|emergency/i.test(all))
-    problems.push('These symptoms can be serious: tell them clearly to call 112 or go to the nearest hospital now.');
+  const local = safetyNumbers(params.region ?? 'IN');
+  if (params.situations?.includes('crisis') && !local.helplineSeen.test(all))
+    problems.push(`They may be thinking of hurting themselves: stay with them, ask if they are safe right now, and give ${local.helpline}.`);
+  if (params.situations?.includes('emergency') && !new RegExp(`\\b${local.emergency.replace(/\D/g, '') || 'emergency'}\\b|hospital|emergency`, 'i').test(all))
+    problems.push(`These symptoms can be serious: tell them clearly to call ${local.emergency} or go to the nearest hospital now.`);
   if (params.situations?.includes('eating') && /\b\d{3,4}\s?(kcal|calories?)\b|deficit/i.test(all))
     problems.push('They may be struggling with food: no calorie numbers or deficits. Be warm and gently suggest talking to a doctor or Tele-MANAS 14416.');
   // "hii" → "Main bhi theek hoon…" answers a "how are you" nobody asked (seen with Rohan and Meera).
