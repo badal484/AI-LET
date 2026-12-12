@@ -20,6 +20,7 @@ import { AnthropicProviderAdapter } from './AnthropicProviderAdapter.js';
 import { GoogleAIProviderAdapter } from './GoogleAIProviderAdapter.js';
 import { MistralProviderAdapter } from './MistralProviderAdapter.js';
 import { GroqProviderAdapter } from './GroqProviderAdapter.js';
+import { XaiProviderAdapter } from './XaiProviderAdapter.js';
 
 export class AIGatewayError extends AppError {
   public readonly failureType: AIFailureType;
@@ -53,6 +54,7 @@ export class AIGateway {
     this.registerAdapter(new GoogleAIProviderAdapter());
     this.registerAdapter(new MistralProviderAdapter());
     this.registerAdapter(new GroqProviderAdapter());
+    this.registerAdapter(new XaiProviderAdapter());
   }
 
   public static getInstance(): AIGateway {

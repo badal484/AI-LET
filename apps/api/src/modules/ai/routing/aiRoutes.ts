@@ -35,44 +35,35 @@ export function needsStrongModel(situations: string[]): boolean {
 const hasGoogle = () => Boolean(process.env['GOOGLE_AI_API_KEY'] || process.env['GEMINI_API_KEY']);
 const hasMistral = () => Boolean(process.env['MISTRAL_API_KEY']);
 const hasGroq = () => Boolean(process.env['GROQ_API_KEY']);
+const hasXai = () => Boolean(process.env['XAI_API_KEY']);
 
-const googleChat = () => ({ provider: 'google' as AIProviderName, model: process.env['DEFAULT_CHAT_MODEL'] || 'gemini-3.6-flash' });
-const mistralChat = () => ({ provider: 'mistral' as AIProviderName, model: process.env['MISTRAL_CHAT_MODEL'] || 'ministral-14b-latest' });
-const groqChat = () => ({ provider: 'groq' as AIProviderName, model: process.env['GROQ_CHAT_MODEL'] || 'qwen/qwen3.8-27b' });
+type Route = { provider: AIProviderName; model: string };
+const CHAT: Record<string, { has: () => boolean; route: () => Route }> = {
+  google: { has: hasGoogle, route: () => ({ provider: 'google', model: process.env['DEFAULT_CHAT_MODEL'] || 'gemini-3.6-flash' }) },
+  mistral: { has: hasMistral, route: () => ({ provider: 'mistral', model: process.env['MISTRAL_CHAT_MODEL'] || 'ministral-14b-latest' }) },
+  groq: { has: hasGroq, route: () => ({ provider: 'groq', model: process.env['GROQ_CHAT_MODEL'] || 'qwen/qwen3.8-27b' }) },
+  xai: { has: hasXai, route: () => ({ provider: 'xai', model: process.env['XAI_CHAT_MODEL'] || 'grok-4-fast-non-reasoning' }) },
+};
+/** Providers that can answer chat, for the admin console's switch ('' = automatic). */
+export const CHAT_PROVIDERS = Object.keys(CHAT);
+/** Backups in this order after the chosen one (cheap and fast first). */
+const BACKUP_ORDER = ['google', 'groq', 'mistral', 'xai'];
+
+/** True when chat goes through the platform routes (any key or a chosen provider), not the character's own. */
+export function platformChatRouting(preferred?: string): boolean {
+  return Boolean(preferred || process.env['CHAT_PROVIDER'] || hasMistral() || hasGroq() || hasXai());
+}
 
 /**
- * Providers for a character's voice, best first; the next one is used when the first is busy or
- * out of quota. CHAT_PROVIDER picks which goes first (default: Google or Mistral; Groq as automatic fallback).
+ * Providers for a character's voice, best first; the next one is used when the first is busy or out of quota.
+ * Who goes first: `preferred` (the admin console's "Chat AI provider"), else CHAT_PROVIDER, else Google or
+ * Mistral. A chosen provider without its key is skipped, so a wrong switch never stops chat.
  */
-export function chatAIRoutes(): Array<{ provider: AIProviderName; model: string }> {
-  const routes: Array<{ provider: AIProviderName; model: string }> = [];
-  const primaryProvider =
-    process.env['CHAT_PROVIDER'] ||
-    (hasGoogle() ? 'google' : hasMistral() ? 'mistral' : hasGroq() ? 'groq' : undefined);
-
-  if (primaryProvider === 'groq' && hasGroq()) routes.push(groqChat());
-  else if (primaryProvider === 'google' && hasGoogle()) routes.push(googleChat());
-  else if (primaryProvider === 'mistral' && hasMistral()) routes.push(mistralChat());
-
-  const addFallback = (p: string, getRoute: () => { provider: AIProviderName; model: string }, hasKey: boolean) => {
-    if (hasKey && !routes.some((r) => r.provider === p)) {
-      routes.push(getRoute());
-    }
-  };
-
-  if (primaryProvider === 'google') {
-    addFallback('groq', groqChat, hasGroq());
-    addFallback('mistral', mistralChat, hasMistral());
-  } else if (primaryProvider === 'mistral') {
-    addFallback('groq', groqChat, hasGroq());
-    addFallback('google', googleChat, hasGoogle());
-  } else {
-    addFallback('google', googleChat, hasGoogle());
-    addFallback('mistral', mistralChat, hasMistral());
-    addFallback('groq', groqChat, hasGroq());
-  }
-
-  return routes;
+export function chatAIRoutes(preferred?: string): Route[] {
+  const first = [preferred, process.env['CHAT_PROVIDER']].find((p) => p && CHAT[p]?.has()) ??
+    (hasGoogle() ? 'google' : hasMistral() ? 'mistral' : hasGroq() ? 'groq' : hasXai() ? 'xai' : undefined);
+  const order = first ? [first, ...BACKUP_ORDER.filter((p) => p !== first)] : BACKUP_ORDER;
+  return order.filter((p) => CHAT[p]!.has()).map((p) => CHAT[p]!.route());
 }
 
 /** Character-voiced generation outside the live chat (e.g. proactive check-ins). */

@@ -25,6 +25,9 @@ secrets or simulated billing. Values here are examples or descriptions, never re
 |---|---|---|
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Push notifications (the **service account** JSON, not `google-services.json`) | off → pushes disabled, logged |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Password-reset email | off → no email sent, logged |
+| `GROQ_API_KEY`, `GROQ_CHAT_MODEL` | Groq (chat backup or first choice) | off; model `qwen/qwen3.8-27b` |
+| `XAI_API_KEY`, `XAI_CHAT_MODEL` | xAI Grok (chat backup or first choice) | off; model `grok-4-fast-non-reasoning` — check the name in console.x.ai |
+| `CHAT_PROVIDER` | Which AI answers chat first: `google`, `mistral`, `groq`, `xai` | automatic (Gemini). **admin → Settings → Chat AI provider** overrides it without a redeploy; one without its key is skipped |
 | `BILLING_ENFORCE_LIMITS` | Daily message limits | **on in production unless set to `false`** (currently `false` by owner decision) |
 | `OPEN_DAILY_MESSAGES` | Messages per account per day while limits are off | 150 (0 = no cap); also in admin → Settings |
 | `UNVERIFIED_DAILY_MESSAGES` | Messages per day until the email is verified | 30; only when Resend email is set up; admin → Settings |

@@ -2,6 +2,7 @@ import { prisma } from '../../infrastructure/database/prisma.js';
 import { AuditService } from '../audit/audit.service.js';
 import { BadRequestError } from '../../shared/errors/AppError.js';
 import { Realtime } from '../../infrastructure/realtime/realtime.js';
+import { CHAT_PROVIDERS } from '../ai/routing/aiRoutes.js';
 
 /**
  * Settings changed from the admin console without a release. Read on hot paths (every message), so
@@ -38,6 +39,9 @@ export const SETTINGS = {
   // Hard stop (audit H-1): once today's AI cost reaches this, new replies pause until midnight IST (crisis
   // messages are still answered). The budget below only alerts.
   'ai.dailyHardCap': { label: 'AI spending cap per day (₹) — replies pause when reached (0 = off)', type: 'number', default: () => Number(process.env['AI_DAILY_HARD_CAP_INR'] ?? 3000) },
+  // Which AI writes the characters' replies first ('' = automatic: Gemini, else Mistral). The others stay as backups,
+  // and a provider without its API key on the server is skipped, so a switch never stops chat.
+  'ai.chatProvider': { label: 'Chat AI provider: google, groq, mistral or xai (Grok) — empty = automatic', type: 'string', default: () => '' },
   'ai.dailyBudget': { label: 'AI budget per day (₹, 0 = no alert)', type: 'number', default: () => 0 },
   // Characters texting first (notifications/services/proactiveRound.service.ts). Off until the admin turns it on.
   'proactive.enabled': { label: 'Characters text first', type: 'boolean', default: () => false },
@@ -85,6 +89,9 @@ export async function setSetting(adminId: string, key: string, value: unknown) {
     (def.type === 'number' && typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100_000) ||
     (def.type === 'string' && typeof value === 'string' && value.length <= 300);
   if (!ok) throw new BadRequestError(`Invalid value for ${def.label}`);
+  if (key === 'ai.chatProvider' && value !== '' && !CHAT_PROVIDERS.includes(String(value).trim().toLowerCase())) {
+    throw new BadRequestError(`Use one of: ${CHAT_PROVIDERS.join(', ')} (or leave it empty for automatic).`);
+  }
   if (key === 'app.minVersion' && value !== '' && !/^\d+(\.\d+){0,2}$/.test(String(value))) throw new BadRequestError('Write the version like 1.4.0 (or leave it empty).');
   if ((key === 'maintenance.imageUrl' || key === 'maintenance.linkUrl') && value !== '' && !/^https:\/\/\S+$/.test(String(value))) {
     throw new BadRequestError('Use a full https:// link (or leave it empty).');

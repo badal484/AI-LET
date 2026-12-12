@@ -1,6 +1,6 @@
 import { isRomanceCharacter, isTeen } from '../../users/ageGate.js';
 import { recordSafetyMoments } from '../../console/safetyMoments.js';
-import { limitsEnforced, useMessage } from '../../billing/messageAllowance.js';
+import { giveBackMessage, limitsEnforced, useMessage } from '../../billing/messageAllowance.js';
 import { spendCapReached } from '../../ai/telemetry/spendGuard.js';
 
 /** Midnight in India (when the daily caps reset), as an ISO time. */
@@ -33,7 +33,8 @@ import { EnforcementService } from '../../safety/services/EnforcementService.js'
 import { AIEconomicsService } from '../../analytics/services/AIEconomicsService.js';
 import { UserGoalService } from '../../characters/engine/UserGoalService.js';
 import { CharacterRuntimeSnapshotService } from '../../characters/engine/CharacterRuntimeSnapshotService.js';
-import { chatAIRoutes, needsStrongModel } from '../../ai/routing/aiRoutes.js';
+import { chatAIRoutes, needsStrongModel, platformChatRouting } from '../../ai/routing/aiRoutes.js';
+import { getSetting } from '../../console/appSettings.js';
 import { personaPackFor } from '../human/personaPacks/index.js';
 import { extendStoryInBackground, takeStoryBeat } from '../human/story.js';
 import { asksIfAI as asksIfAIQuestion, classifySituations } from '../human/situation.js';
@@ -177,9 +178,11 @@ export class StreamingChatService {
           : null;
 
         // Today's allowance (free 0 / premium 150 + message packs). A new message only — a resend is free.
+        // Given back if safety stops the message (no reply = nothing to pay for).
+        let allowance: Awaited<ReturnType<typeof useMessage>> | null = null;
         // Off until BILLING_ENFORCE_LIMITS=true.
         if (!existing) {
-          const allowance = await useMessage(userId, content);
+          allowance = await useMessage(userId, content);
           if (!allowance.allowed) {
             this.initSseResponse(res);
             this.emitSseEvent<StreamLimitReachedPayload>(res, 'limit.reached', {
@@ -204,6 +207,7 @@ export class StreamingChatService {
           requestId: req.headers['x-request-id'] as string,
         });
         if (inputSafety.decision === 'BLOCK' || inputSafety.decision === 'ESCALATE') {
+          await giveBackMessage(userId, allowance);
           if (isCrisisMessage(content)) return this.sendCrisisSupport(res, conversation, userId, content);
           this.sendSingleSseError(res, ErrorCode.CONTENT_MODERATION_BLOCKED, inputSafety.reason || 'Message blocked by safety policy.');
           return;
@@ -211,6 +215,7 @@ export class StreamingChatService {
 
         const moderationResult = await ModerationService.checkUserMessage(userId, conversationId, content);
         if (!moderationResult.isAllowed) {
+          await giveBackMessage(userId, allowance);
           if (isCrisisMessage(content)) return this.sendCrisisSupport(res, conversation, userId, content);
           this.sendSingleSseError(res, ErrorCode.CONTENT_MODERATION_BLOCKED, moderationResult.reason || 'Content blocked by moderation policy');
           return;
@@ -736,7 +741,7 @@ export class StreamingChatService {
     });
     metrics.mark('context');
 
-    const providerChain = this.chatProviderChain(characterRuntime);
+    const providerChain = await this.chatProviderChain(characterRuntime);
     const style = this.replyStyleFor(pendingText);
     // "Remind me at 5 to…": saved now; the reply below confirms it in the character's own words.
     const reminder = ReminderIntent.mightAsk(pendingText)
@@ -1675,14 +1680,15 @@ export class StreamingChatService {
    * overrides older per-character Gemini pins), with Gemini as the automatic backup when configured.
    * Without it, the character's own provider/model (or the platform default) is used as before.
    */
-  private static chatProviderChain(
+  private static async chatProviderChain(
     characterRuntime: Awaited<ReturnType<typeof CharacterService.resolveRuntime>>,
-  ): Array<{ provider: AIProviderName; model: string }> {
+  ): Promise<Array<{ provider: AIProviderName; model: string }>> {
     if (process.env['NODE_ENV'] === 'test') return [{ provider: 'mock', model: 'mock-gpt-4o' }];
     const googleModel = process.env['DEFAULT_CHAT_MODEL'] || 'gemini-3.6-flash';
-    // Platform routing (CHAT_PROVIDER picks Gemini, Mistral, or Groq first; others are backups).
-    if (process.env['MISTRAL_API_KEY'] || process.env['GROQ_API_KEY'] || process.env['CHAT_PROVIDER']) {
-      const chain = chatAIRoutes();
+    // Platform routing: the admin console's "Chat AI provider" (or CHAT_PROVIDER) goes first; others are backups.
+    const preferred = String(await getSetting('ai.chatProvider').catch(() => '')).trim().toLowerCase();
+    if (platformChatRouting(preferred)) {
+      const chain = chatAIRoutes(preferred);
       if (chain.length) return chain;
     }
     const configured = ((characterRuntime.aiConfig as any)?.provider || '').toLowerCase() as AIProviderName;

@@ -58,9 +58,13 @@ const envSchema = z.object({
   MISTRAL_CHAT_MODEL: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
   GROQ_CHAT_MODEL: z.string().optional(),
+  /** xAI Grok (https://console.x.ai). Switch chat to it in the admin console (Settings → Chat AI provider). */
+  XAI_API_KEY: z.string().optional(),
+  XAI_CHAT_MODEL: z.string().optional(),
   GROQ_BACKGROUND_MODEL: z.string().optional(),
-  /** Which provider answers chat first: 'google' (Gemini), 'mistral', or 'groq'. Others act as automatic fallback. */
-  CHAT_PROVIDER: z.enum(['google', 'mistral', 'groq']).optional(),
+  /** Which provider answers chat first: 'google' (Gemini), 'mistral', 'groq' or 'xai' (Grok). Others act as automatic
+   *  fallback. The admin console's "Chat AI provider" setting overrides it without a redeploy. */
+  CHAT_PROVIDER: z.enum(['google', 'mistral', 'groq', 'xai']).optional(),
   MISTRAL_BACKGROUND_MODEL: z.string().optional(),
 
   DEFAULT_CHAT_MODEL: z.string().default('gpt-4o-mini'),
@@ -150,6 +154,8 @@ export const ENV_SECRET_CLASSIFICATION: Record<keyof EnvConfig, 'SECRET' | 'PUBL
   MISTRAL_CHAT_MODEL: 'PUBLIC_CONFIG',
   GROQ_API_KEY: 'SECRET',
   GROQ_CHAT_MODEL: 'PUBLIC_CONFIG',
+  XAI_API_KEY: 'SECRET',
+  XAI_CHAT_MODEL: 'PUBLIC_CONFIG',
   GROQ_BACKGROUND_MODEL: 'PUBLIC_CONFIG',
   CHAT_PROVIDER: 'PUBLIC_CONFIG',
   MISTRAL_BACKGROUND_MODEL: 'PUBLIC_CONFIG',

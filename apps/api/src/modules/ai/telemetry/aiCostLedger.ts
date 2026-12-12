@@ -48,6 +48,10 @@ const PRICES: Array<{ match: RegExp; input: number; output: number; from2027?: {
   { match: /3-flash-preview/, input: 0.5, output: 3 },
   { match: /flash/, input: 0.75, output: 3.75, from2027: { input: 1.5, output: 7.5 } },
   { match: /pro/, input: 2.5, output: 15 },
+  // xAI Grok (https://docs.x.ai/docs/models — check before relying on it; these are the 2025 list prices).
+  { match: /grok-4-fast/, input: 0.2, output: 0.5 },
+  { match: /grok-3-mini/, input: 0.3, output: 0.5 },
+  { match: /grok/, input: 3, output: 15 },
 ];
 const CACHED_SHARE = 0.1;
 

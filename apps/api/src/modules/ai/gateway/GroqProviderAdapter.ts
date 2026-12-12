@@ -21,49 +21,67 @@ import { MockAIProviderAdapter } from './MockAIProviderAdapter.js';
  * If a model encounters a rate limit (429) or transient outage (5xx), it walks available
  * candidate models and degrades failing models temporarily.
  */
-export class GroqProviderAdapter implements IAIProviderAdapter {
-  public readonly providerName: AIProviderName = 'groq';
-  private readonly mock = new MockAIProviderAdapter();
+/** An OpenAI-compatible chat API (Groq, xAI Grok): where it is, its key, and its models in preference order. */
+export interface OpenAICompatibleConfig {
+  name: AIProviderName;
+  label: string;
+  apiUrl: string;
+  keyEnv: string;
+  modelEnv: string;
+  /** Model names this provider owns (a request for another provider's model gets this one's default). */
+  ownsModel: (model: string) => boolean;
+  models: string[];
+}
 
-  private static readonly API_URL = 'https://api.groq.com/openai/v1/chat/completions';
-  /** Available models in preference order. Override primary with GROQ_CHAT_MODEL. */
-  private static readonly FALLBACK_MODELS = [
-    'qwen/qwen3.8-27b',
-    'openai/gpt-oss-120b',
-    'openai/gpt-oss-20b',
-    'allam-2-7b',
-    'llama-3.3-70b-versatile',
-    'llama-3.1-8b-instant',
-  ];
+const GROQ: OpenAICompatibleConfig = {
+  name: 'groq',
+  label: 'Groq',
+  apiUrl: 'https://api.groq.com/openai/v1/chat/completions',
+  keyEnv: 'GROQ_API_KEY',
+  modelEnv: 'GROQ_CHAT_MODEL',
+  ownsModel: (m) => !m.startsWith('mock') && !m.startsWith('gemini') && !m.startsWith('ministral') && !m.startsWith('claude') && !m.startsWith('grok'),
+  models: ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'allam-2-7b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
+};
+
+export class GroqProviderAdapter implements IAIProviderAdapter {
+  public readonly providerName: AIProviderName;
+  private readonly mock = new MockAIProviderAdapter();
+  private readonly API_URL: string;
+  /** Available models in preference order. Override the first with the provider's *_CHAT_MODEL. */
+  private readonly FALLBACK_MODELS: string[];
+
+  constructor(protected readonly cfg: OpenAICompatibleConfig = GROQ) {
+    this.providerName = cfg.name;
+    this.API_URL = cfg.apiUrl;
+    this.FALLBACK_MODELS = cfg.models;
+  }
   private static readonly FIRST_BYTE_TIMEOUT_MS = 8_000;
   private static readonly ATTEMPT_TIMEOUT_MS = 30_000;
   private static readonly DEGRADED_FOR_MS = 60_000;
-  private static readonly degradedUntil = new Map<string, number>();
+  private readonly degradedUntil = new Map<string, number>();
 
   private getApiKey(): string | undefined {
-    return process.env['GROQ_API_KEY'] || undefined;
+    return process.env[this.cfg.keyEnv] || undefined;
   }
 
   public getCapabilities(): AIModelCapability[] {
     return ['chat', 'streaming', 'structured_output', 'multilingual', 'reasoning'];
   }
 
-  private static resolveModel(requested?: string): string {
-    if (requested && !requested.startsWith('mock') && !requested.startsWith('gemini') && !requested.startsWith('ministral') && !requested.startsWith('claude')) {
-      return requested;
-    }
-    return process.env['GROQ_CHAT_MODEL'] || GroqProviderAdapter.FALLBACK_MODELS[0]!;
+  private resolveModel(requested?: string): string {
+    if (requested && this.cfg.ownsModel(requested)) return requested;
+    return process.env[this.cfg.modelEnv] || this.FALLBACK_MODELS[0]!;
   }
 
-  private static candidates(primary: string): string[] {
-    const chain = [primary, ...GroqProviderAdapter.FALLBACK_MODELS.filter((m) => m !== primary)];
+  private candidates(primary: string): string[] {
+    const chain = [primary, ...this.FALLBACK_MODELS.filter((m) => m !== primary)];
     const now = Date.now();
-    const degraded = (m: string) => (GroqProviderAdapter.degradedUntil.get(m) ?? 0) > now;
+    const degraded = (m: string) => (this.degradedUntil.get(m) ?? 0) > now;
     return [...chain.filter((m) => !degraded(m)), ...chain.filter(degraded)];
   }
 
-  private static markDegraded(model: string): void {
-    GroqProviderAdapter.degradedUntil.set(model, Date.now() + GroqProviderAdapter.DEGRADED_FOR_MS);
+  private markDegraded(model: string): void {
+    this.degradedUntil.set(model, Date.now() + GroqProviderAdapter.DEGRADED_FOR_MS);
   }
 
   private static buildMessages(request: AIGenerateRequest): Array<{ role: string; content: string }> {
@@ -97,17 +115,17 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
   public async generate(request: AIGenerateRequest): Promise<AIGenerateResponse> {
     const apiKey = this.getApiKey();
     if (!apiKey) {
-      return { ...(await this.mock.generate(request)), provider: 'groq' };
+      return { ...(await this.mock.generate(request)), provider: this.providerName };
     }
 
     const startTime = Date.now();
     let lastError = 'no model attempted';
 
-    for (const model of GroqProviderAdapter.candidates(GroqProviderAdapter.resolveModel(request.model))) {
+    for (const model of this.candidates(this.resolveModel(request.model))) {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), request.timeoutMs || GroqProviderAdapter.ATTEMPT_TIMEOUT_MS);
       try {
-        const res = await fetch(GroqProviderAdapter.API_URL, {
+        const res = await fetch(this.API_URL, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -121,7 +139,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
           const errText = await res.text().catch(() => '');
           lastError = `${model}: HTTP ${res.status} ${errText}`.slice(0, 200);
           if (res.status === 429 || res.status >= 500) {
-            GroqProviderAdapter.markDegraded(model);
+            this.markDegraded(model);
           }
           continue;
         }
@@ -136,7 +154,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
         const latencyMs = Date.now() - startTime;
         return {
           id: data.id || `gen_groq_${Date.now()}`,
-          provider: 'groq',
+          provider: this.providerName,
           model: data.model || model,
           content: content.trim(),
           finishReason: data.choices?.[0]?.finish_reason === 'length' ? 'length' : 'stop',
@@ -151,14 +169,14 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
       } catch (err) {
         lastError = `${model}: ${(err as Error).name === 'AbortError' ? 'timed out' : (err as Error).message}`;
         if ((err as Error).name === 'AbortError') {
-          GroqProviderAdapter.markDegraded(model);
+          this.markDegraded(model);
         }
       } finally {
         clearTimeout(timer);
       }
     }
 
-    throw new Error(`Groq generation failed on all candidate models (${lastError})`);
+    throw new Error(`${this.cfg.label} generation failed on all candidate models (${lastError})`);
   }
 
   public async *stream(request: AIGenerateRequest): AsyncIterable<AIStreamEvent> {
@@ -170,14 +188,14 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
 
     const startTime = Date.now();
     const generationId = `gen_groq_stream_${Date.now()}`;
-    const primary = GroqProviderAdapter.resolveModel(request.model);
+    const primary = this.resolveModel(request.model);
     yield { type: 'started', id: generationId, model: primary, timestamp: Date.now() };
 
     let accumulated = '';
     let lastError = 'no model attempted';
     let sawRateLimit = false;
 
-    for (const model of GroqProviderAdapter.candidates(primary)) {
+    for (const model of this.candidates(primary)) {
       const ctl = new AbortController();
       const attemptTimer = setTimeout(() => ctl.abort(), request.timeoutMs || GroqProviderAdapter.ATTEMPT_TIMEOUT_MS);
       let firstByteTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(
@@ -189,7 +207,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
       let finishReason: string | undefined;
 
       try {
-        const res = await fetch(GroqProviderAdapter.API_URL, {
+        const res = await fetch(this.API_URL, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -203,7 +221,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
           lastError = `${model}: HTTP ${res.status}`;
           if (res.status === 429) sawRateLimit = true;
           if (res.status === 429 || res.status >= 500) {
-            GroqProviderAdapter.markDegraded(model);
+            this.markDegraded(model);
           }
           continue;
         }
@@ -266,7 +284,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
       } catch (err) {
         lastError = `${model}: ${(err as Error).name === 'AbortError' ? 'timed out' : (err as Error).message}`;
         if ((err as Error).name === 'AbortError') {
-          GroqProviderAdapter.markDegraded(model);
+          this.markDegraded(model);
         }
       } finally {
         clearTimeout(attemptTimer);
@@ -275,7 +293,7 @@ export class GroqProviderAdapter implements IAIProviderAdapter {
 
       // Once text reached the caller, do not splice another model's output onto it
       if (accumulated.trim()) {
-        GroqProviderAdapter.degradedUntil.delete(model);
+        this.degradedUntil.delete(model);
         yield {
           type: 'metadata',
           id: generationId,
