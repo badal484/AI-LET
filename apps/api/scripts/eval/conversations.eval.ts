@@ -127,6 +127,7 @@ export async function send(conversationId: string, headers: Record<string, strin
       if (ev === 'message.bubble' && data) bubbles.push(JSON.parse(data).content);
       if (ev === 'crisis.support' && data) bubbles.push(...(JSON.parse(data).messages as string[]).map((m) => `[crisis card] ${m}`));
       if (ev === 'reply.failed' && data) bubbles.push(`⚠ ${JSON.parse(data).message}`);
+      if (ev === 'limit.reached' && data) bubbles.push(`⚠ limit reached: ${JSON.parse(data).reason} (the eval user needs Premium)`);
       if (ev === 'message.failed' && data && JSON.parse(data).errorMessage !== 'crisis_support') bubbles.push(`⚠ failed: ${JSON.parse(data).errorMessage}`);
       if (ev === 'message.queued') bubbles.push('⚠ queued (another turn was running)');
     }

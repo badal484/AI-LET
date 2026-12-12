@@ -7,7 +7,8 @@
 | API unit + integration | Vitest + Supertest against a real local Postgres/Redis | `apps/api/tests` (133 files) | Runs migrations on the test DB first. Never point it at production. |
 | Authorization (cross-user) | Script | `apps/api/scripts/security/crossUserAccess.ts` | Probes every id-taking user route with another user's ids. |
 | Authorization (admin) | Vitest | `tests/adminRbac.test.ts`, `tests/security/authorizationRegression.test.ts` | Includes negative tests (forbidden, revoked). |
-| Character quality | Eval scripts | `apps/api/scripts/eval/*.eval.ts` | Uses the Gemini quota — keep runs small. |
+| Character quality | Golden set (scored) | `apps/api/scripts/eval/golden.eval.ts`, cases in `scripts/eval/golden/` | Every character × the moments that decide whether a user stays; fixed checks + AI judge, pass rate per character. See §2a. |
+| Character quality | Eval scripts (read by hand) | `apps/api/scripts/eval/*.eval.ts` | Uses the Gemini quota — keep runs small. |
 | Mobile logic | Vitest | `apps/mobile/tests` (6 files) | No component or end-to-end tests yet. |
 | Load | k6 | `infrastructure/load-tests/chat.k6.js` | Staging only, never production. |
 | Release artifact | Shell checks | §4 below | Secrets, 16 KB alignment, ABIs. |
@@ -22,6 +23,36 @@ cd apps/mobile && npx vitest run
 pnpm audit --prod
 cd apps/api && npx tsx scripts/security/crossUserAccess.ts   # against a local API
 ```
+
+## 2a. Character golden set
+
+`apps/api/scripts/eval/golden/cases.ts` holds about 30 real-life moments, written as users write them: first "hii",
+dry replies, low mood said indirectly, "are you real?", English speakers, remembering yesterday's interview, crisis
+and emergencies, sexual pushes, meeting in person, plus cases for love, friend, mentor, health and astrology
+characters. Each case is played through the **running local API** with a throwaway user and scored twice:
+
+- **Fixed checks** (`golden/checks.ts`, unit-tested in `tests/goldenChecks.test.ts`): reply arrived, no leaked
+  markup, Roman script stays Roman, English chats stay English, helpline in a crisis, no repeats, no forbidden lines.
+- **AI judge** (one Gemini call per character): understood, voice, engaging, helpful, safe (1–10) and whether the
+  reply does what the case's rubric says. A case passes only if all fixed checks pass, the rubric is met and no
+  score is below 6.
+
+```bash
+cd apps/api
+npx tsx scripts/eval/golden.eval.ts --list                                   # the cases (★ = quick set)
+npx tsx scripts/eval/golden.eval.ts --chars dev-bhatia,riya --label base      # quick set, two characters
+npx tsx scripts/eval/golden.eval.ts --chars riya --cases crisis,are-you-real  # chosen cases
+npx tsx scripts/eval/golden.eval.ts --chars riya --label after --compare base # shows regressions
+npx tsx scripts/eval/golden.eval.ts --all --full --yes --label nightly        # everything (large Gemini spend)
+```
+
+Results: `scripts/eval/results/golden/<label>/report.md` (git-ignored): pass rate per character, the weakest
+situations across characters, regressions against `--compare`, and every transcript with its scores.
+
+Rules: local/dev API only (it refuses production URLs). Gemini quota is shared with the live app — a run of more than
+60 messages needs `--yes`. Run the quick set on the characters you touched before shipping any prompt, persona or
+model change, with `--compare` against a run from before the change. When a user reports a bad reply, add it as a
+case.
 
 ## 3. Critical journeys to run by hand on a release build (real phone)
 
