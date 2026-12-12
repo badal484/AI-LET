@@ -10,14 +10,12 @@ import {
   Icon,
   Skeleton,
   ToastService,
-  type IconName,
 } from '../../components/common/index.js';
-import { ScreenHeader } from '../../components/common/Kit.js';
+import { ListGroup, ListRow, ProgressBar, ScreenHeader } from '../../components/common/Kit.js';
 import { PromoCodeBox } from '../../components/PromoCodeBox.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
 import { cancelUpiPremium, getCachedUpiConfig, rupees } from '../../services/razorpayCheckout.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
 
 /**
  * "Your Premium": one plan (₹1 first day, then monthly), so this is just its status, the renewal date, your coins,
@@ -123,37 +121,7 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
       AppAlert.alert('Nothing to restore', 'No active purchase was found on this Google account.');
   };
 
-  const Row = ({
-    icon,
-    label,
-    onPress,
-    first,
-    busy,
-  }: {
-    icon: IconName;
-    label: string;
-    onPress: () => void;
-    first?: boolean;
-    busy?: boolean;
-  }) => (
-    <Pressable
-      onPress={onPress}
-      disabled={busy}
-      style={({ pressed }) => [
-        styles.row,
-        !first && styles.rowBorder,
-        (pressed || busy) && styles.pressed,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <View style={styles.rowIcon}>
-        <Icon name={icon} size={17} color={darkThemeColors.accent} />
-      </View>
-      <Text style={styles.rowLabel}>{busy ? 'Checking…' : label}</Text>
-      <Icon name="arrow-right" size={16} color={darkThemeColors.textMuted} />
-    </Pressable>
-  );
+
 
   // How much of the current period is left — shown as "23 days left" with a bar.
   const startMs = subscription?.currentPeriodStart
@@ -177,16 +145,6 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
 
   return (
     <SafeAreaView style={styles.container} edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill
-          radial
-          colors={[
-            ['#FFFFFF', 0.10],
-            ['#FFFFFF', 0.07],
-            ['#000000', 0],
-          ]}
-        />
-      </View>
       <ScreenHeader title="Your Premium" large={isTab} onBack={isTab ? undefined : () => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={[styles.content, isTab && { paddingBottom: layout.tabBarClearance + 24 }]} showsVerticalScrollIndicator={false}>
@@ -207,9 +165,7 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
                     {daysLeft === 1 ? 'day left' : 'days left'}
                   </Text>
                 </Text>
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${Math.round(leftShare * 100)}%` }]} />
-                </View>
+                <ProgressBar value={leftShare} style={styles.track} />
                 <Text style={styles.heroLine}>{heroLine}</Text>
               </>
             ) : (
@@ -229,39 +185,24 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
           </View>
         )}
 
-        <Pressable
-          onPress={() => setCoinStoreOpen(true)}
-          style={({ pressed }) => [styles.coinRow, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel={`${coins} coins, get more`}
-        >
-          <Text style={styles.coinEmoji}>🪙</Text>
-          <Text style={styles.coinCount}>{coins.toLocaleString('en-IN')} coins</Text>
-          <Text style={styles.coinGet}>Get more</Text>
-          <Icon name="arrow-right" size={14} color={darkThemeColors.textSecondary} />
-        </Pressable>
-
-        {viaPromo ? null : viaUpi ? (
-          // UPI Autopay: cancelling happens right here (nothing to restore from Google Play).
-          isPremium && !ending ? (
-            <View style={styles.card}>
-              <Row first icon="settings" label="Cancel Premium" onPress={manage} />
-            </View>
-          ) : null
-        ) : (
-          <View style={styles.card}>
-            {isPremium && (
-              <Row first icon="settings" label="Manage or cancel in Google Play" onPress={manage} />
-            )}
-            <Row
-              first={!isPremium}
-              icon="check"
-              label="Restore purchases"
-              onPress={restore}
-              busy={restoring}
-            />
-          </View>
-        )}
+        <ListGroup>
+          <ListRow icon="coins" title="Coins" value={coins.toLocaleString('en-IN')} onPress={() => setCoinStoreOpen(true)} />
+          {viaPromo ? null : viaUpi ? (
+            // UPI Autopay: cancelling happens right here (nothing to restore from Google Play).
+            isPremium && !ending ? <ListRow icon="settings" title="Cancel Premium" onPress={manage} /> : null
+          ) : (
+            <>
+              {isPremium && <ListRow icon="settings" title="Manage or cancel in Google Play" onPress={manage} />}
+              <ListRow
+                icon="check"
+                title={restoring ? 'Restoring…' : 'Restore purchases'}
+                accessory="none"
+                disabled={restoring}
+                onPress={restore}
+              />
+            </>
+          )}
+        </ListGroup>
 
         <PromoCodeBox />
         <Text style={styles.fineprint}>
@@ -279,7 +220,6 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
 };
 
 const styles = StyleSheet.create({
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 300 },
   container: { flex: 1, backgroundColor: darkThemeColors.background },
   header: {
     paddingHorizontal: spacing.lg,
@@ -299,8 +239,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     backgroundColor: darkThemeColors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderStrong,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heroLabel: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
@@ -313,24 +251,17 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   heroBigUnit: { color: darkThemeColors.textSecondary, fontSize: 15, fontWeight: '600' },
-  track: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    marginTop: 12,
-    overflow: 'hidden',
-  },
-  fill: { height: 4, borderRadius: 2, backgroundColor: darkThemeColors.surfaceHover },
+  track: { marginTop: 12 },
   heroLine: { color: darkThemeColors.textSecondary, fontSize: 13, marginTop: 10 },
   heroCta: {
     marginTop: 14,
     alignSelf: 'flex-start',
     paddingHorizontal: 18,
     paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: darkThemeColors.surfaceHover,
+    borderRadius: 999,
+    backgroundColor: darkThemeColors.accent,
   },
-  heroCtaText: { color: darkThemeColors.textPrimary, fontSize: 14, fontWeight: '700' },
+  heroCtaText: { color: darkThemeColors.accentText, fontSize: 14, fontWeight: '700' },
   coinRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -161,7 +161,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
         greeting: greeting.trim(),
       });
 
-      ToastService.show({ message: `Created ${name} successfully! ✨`, type: 'success', duration: 2000 });
+      ToastService.show({ message: `${name} is ready to talk`, type: 'success', duration: 2000 });
 
       // Navigate straight into the chat with the new companion!
       navigation.replace('Chat', {
@@ -445,7 +445,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           ) : (
             <>
               <Icon name="sparkles" size={20} color={darkThemeColors.textPrimary} />
-              <Text style={styles.submitButtonText}>Create & Start Chatting ✨</Text>
+              <Text style={styles.submitButtonText}>Create and start chatting</Text>
             </>
           )}
         </TouchableOpacity>

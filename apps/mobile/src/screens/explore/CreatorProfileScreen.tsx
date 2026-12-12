@@ -16,7 +16,7 @@ import {
   Avatar,
   Badge,
   Button,
-  IconButton,
+  RoundButton,
   CharacterCard,
   Skeleton,
   ErrorState,
@@ -104,14 +104,9 @@ export const CreatorProfileScreen: React.FC = () => {
         ) : (
           <View style={styles.bannerPlaceholder} />
         )}
-        <IconButton
-          icon="←"
-          size="sm"
-          variant="glass"
-          onPress={navigation.goBack}
-          accessibilityLabel="Back"
-          style={[styles.backButton, { top: insets.top + spacing.xs }]}
-        />
+        <View style={[styles.backButton, { top: insets.top + spacing.xs }]}>
+          <RoundButton icon="chevron-left" label="Back" onImage onPress={navigation.goBack} />
+        </View>
       </View>
 
       {/* Avatar & Follow Row */}

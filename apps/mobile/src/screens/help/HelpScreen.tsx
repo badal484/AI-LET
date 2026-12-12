@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, ToastService, ScreenHeader } from '../../components/common/index.js';
+import { Button, Chip, Icon, ScreenHeader, SectionLabel, Skeleton, ToastService } from '../../components/common/index.js';
 import { api } from '../../services/api/client.js';
 import { Realtime } from '../../services/realtime/RealtimeClient.js';
 import { darkThemeColors, spacing, radius } from '../../theme/index.js';
@@ -83,7 +83,7 @@ export const HelpScreen: React.FC = () => {
     mutationFn: async () => (await api.post('/support', { topic, message: message.trim() })).data.data,
     onSuccess: () => {
       setMessage('');
-      ToastService.show({ message: 'Sent. We usually reply within a day 💜', type: 'success', duration: 3000 });
+      ToastService.show({ message: 'Sent. We usually reply within a day.', type: 'success', duration: 3000 });
       void queryClient.invalidateQueries({ queryKey: ['support', 'mine'] });
     },
     onError: (err: { message?: string }) => ToastService.show({ message: err?.message || 'Could not send. Please try again.', type: 'error', duration: 3500 }),
@@ -94,13 +94,13 @@ export const HelpScreen: React.FC = () => {
       <ScreenHeader title="Help & contact us" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.section}>Quick answers</Text>
+        <SectionLabel>Quick answers</SectionLabel>
         <View style={styles.card}>
           {FAQ.map((f, i) => (
             <View key={f.q} style={[styles.faq, i > 0 && styles.divider]}>
               <Pressable onPress={() => setOpen(open === i ? null : i)} style={styles.faqQ} accessibilityRole="button" accessibilityState={{ expanded: open === i }}>
                 <Text style={styles.faqQText}>{f.q}</Text>
-                <Icon name={open === i ? 'close' : 'plus'} size={12} color={darkThemeColors.textMuted} />
+                <Icon name={open === i ? 'chevron-up' : 'chevron-down'} size={16} color={darkThemeColors.textMuted} />
               </Pressable>
               {open === i && (
                 <Text style={styles.faqA}>
@@ -116,13 +116,11 @@ export const HelpScreen: React.FC = () => {
           ))}
         </View>
 
-        <Text style={styles.section}>Message the team</Text>
+        <SectionLabel>Message the team</SectionLabel>
         <View style={styles.card}>
           <View style={styles.chips}>
             {TOPICS.map((t) => (
-              <Pressable key={t.id} onPress={() => setTopic(t.id)} style={[styles.chip, topic === t.id && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ selected: topic === t.id }}>
-                <Text style={[styles.chipText, topic === t.id && styles.chipTextOn]}>{t.label}</Text>
-              </Pressable>
+              <Chip key={t.id} label={t.label} selected={topic === t.id} onPress={() => setTopic(t.id)} />
             ))}
           </View>
           <TextInput
@@ -138,8 +136,8 @@ export const HelpScreen: React.FC = () => {
           <Text style={styles.note}>We reply here and send you a notification.</Text>
         </View>
 
-        {(isLoading || (mine && mine.length > 0)) && <Text style={styles.section}>Your messages</Text>}
-        {isLoading && <ActivityIndicator color={darkThemeColors.accent} />}
+        {(isLoading || (mine && mine.length > 0)) && <SectionLabel>Your messages</SectionLabel>}
+        {isLoading && <Skeleton height={96} borderRadius={18} />}
         {mine?.map((m) => (
           <View key={m.id} style={styles.card}>
             <View style={styles.msgHead}>

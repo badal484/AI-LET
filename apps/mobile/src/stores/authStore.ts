@@ -7,6 +7,53 @@ import { ToastService } from '../components/common/Toast.js';
 import { Platform } from 'react-native';
 import { APP_VERSION } from '../config/appInfo.js';
 import { signOutOfGoogle } from '../services/auth/googleSignIn.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { errorKind } from '../services/network/errorKind.js';
+import { useConnectivity } from '../services/network/connectivity.js';
+
+/** The signed-in account as last seen, so the app can open without the network. Not secret: no tokens. */
+const CACHED_USER_KEY = 'auth.lastUser';
+async function readCachedUser(): Promise<UserData | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_USER_KEY);
+    const u = raw ? (JSON.parse(raw) as UserData) : null;
+    return u && typeof u.id === 'string' ? u : null;
+  } catch {
+    return null;
+  }
+}
+const forgetCachedUser = () => AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => undefined);
+
+/** The account from the server: /bootstrap, or /auth/me if that fails with a server answer. */
+async function loadAccount(timeout: number): Promise<Partial<AuthState>> {
+  let boot: any;
+  try {
+    boot = (await api.get('/bootstrap', { timeout })).data.data;
+  } catch (err) {
+    if (errorKind(err) === 'network' || errorKind(err) === 'auth') throw err;
+    const me = (await api.get('/auth/me', { timeout })).data.data;
+    return me.status === 'SUSPENDED'
+      ? { status: 'account-suspended', user: me, isLoading: false }
+      : { status: 'authenticated', user: me, isLoading: false };
+  }
+  if (boot.user.status === 'SUSPENDED') return { status: 'account-suspended', user: boot.user, isLoading: false };
+  // The server's real onboarding status. (It used to be forced to "completed" here, so closing the app before
+  // finishing setup skipped the language, gender and age questions for good.) Unknown → not blocked.
+  const onboardingStatus: string | undefined = boot.onboarding?.status ?? boot.profile?.onboardingStatus;
+  const user: UserData = {
+    id: boot.user.id,
+    email: boot.user.email,
+    status: boot.user.status,
+    emailVerified: boot.user.emailVerified,
+    profile: {
+      ...boot.profile,
+      onboardingStatus: onboardingStatus ?? 'COMPLETED',
+      onboardingCurrentStep: boot.onboarding?.currentStep ?? boot.profile?.onboardingCurrentStep ?? 'COMPLETED',
+      onboardingCompleted: onboardingStatus ? onboardingStatus === 'COMPLETED' || onboardingStatus === 'SKIPPED' : true,
+    },
+  };
+  return { status: 'authenticated', user, isLoading: false };
+}
 
 export type AuthStateStatus =
   | 'initializing'
@@ -14,6 +61,8 @@ export type AuthStateStatus =
   | 'unauthenticated'
   | 'session-expired'
   | 'account-suspended'
+  /** Signed in, but the first start on this phone couldn't reach the server: "can't connect" + Retry. */
+  | 'offline'
   | 'error';
 
 export interface UserProfileData {
@@ -53,7 +102,7 @@ interface AuthState {
   clearError: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => {
+export const useAuthStore = create<AuthState>((set, get) => {
   // Register global session expiration handler
   setSessionExpiredHandler(() => {
     set({
@@ -70,66 +119,47 @@ export const useAuthStore = create<AuthState>((set) => {
     errorMessage: null,
 
     bootstrap: async () => {
+      let session: Awaited<ReturnType<typeof SecureAuthStorage.getSession>> | null = null;
       try {
-        const session = await Promise.race([
+        session = await Promise.race([
           SecureAuthStorage.getSession(),
           new Promise<null>((res) => setTimeout(() => res(null), 2000)),
         ]);
+      } catch {
+        session = null;
+      }
+      if (!session || !session.accessToken) {
+        set({ status: 'unauthenticated', user: null, isLoading: false });
+        return;
+      }
+      setApiAuthToken(session.accessToken);
 
-        if (!session || !session.accessToken) {
+      // Signed in on this phone before: open at once with what we knew, and check with the server in the
+      // background. A weak network or a server that's still waking up no longer holds the app on the splash.
+      const cached = await readCachedUser();
+      const wasCachedStart = Boolean(cached) && get().status === 'initializing';
+      if (wasCachedStart) set({ status: 'authenticated', user: cached, isLoading: false });
+
+      try {
+        set(await loadAccount(wasCachedStart ? 15000 : 8000));
+      } catch (err) {
+        if (errorKind(err) === 'auth' || !(await SecureAuthStorage.getSession().catch(() => null))) {
+          // The server said this session is over (the API client already tried a refresh).
+          await SecureAuthStorage.clearSession().catch(() => undefined);
+          await forgetCachedUser();
+          setApiAuthToken(null);
           set({ status: 'unauthenticated', user: null, isLoading: false });
           return;
         }
-
-        setApiAuthToken(session.accessToken);
-
-        try {
-          const bootstrapRes = await api.get('/bootstrap', { timeout: 3000 });
-          const boot = bootstrapRes.data.data;
-
-          if (boot.user.status === 'SUSPENDED') {
-            set({ status: 'account-suspended', user: boot.user, isLoading: false });
-            return;
+        // Couldn't reach the server. Stay signed in: with what we knew, or on the "can't connect" screen.
+        if (!wasCachedStart) set(cached ? { status: 'authenticated', user: cached, isLoading: false } : { status: 'offline', isLoading: false });
+        // Try again as soon as the connection is back.
+        const unsub = useConnectivity.subscribe((c, prev) => {
+          if (c.online && !prev.online) {
+            unsub();
+            void get().bootstrap();
           }
-
-          // The server's real onboarding status. (It used to be forced to "completed" here, so closing the app
-          // before finishing setup skipped the language, gender and age questions for good.) Unknown → not blocked.
-          const onboardingStatus: string | undefined = boot.onboarding?.status ?? boot.profile?.onboardingStatus;
-          const user: UserData = {
-            id: boot.user.id,
-            email: boot.user.email,
-            status: boot.user.status,
-            emailVerified: boot.user.emailVerified,
-            profile: {
-              ...boot.profile,
-              onboardingStatus: onboardingStatus ?? 'COMPLETED',
-              onboardingCurrentStep: boot.onboarding?.currentStep ?? boot.profile?.onboardingCurrentStep ?? 'COMPLETED',
-              onboardingCompleted: onboardingStatus ? onboardingStatus === 'COMPLETED' || onboardingStatus === 'SKIPPED' : true,
-            },
-          };
-
-          set({ status: 'authenticated', user, isLoading: false });
-        } catch {
-          try {
-            const response = await api.get('/auth/me', { timeout: 3000 });
-            const user = response.data.data;
-
-            if (user.status === 'SUSPENDED') {
-              set({ status: 'account-suspended', user, isLoading: false });
-              return;
-            }
-
-            set({ status: 'authenticated', user, isLoading: false });
-          } catch {
-            await SecureAuthStorage.clearSession();
-            setApiAuthToken(null);
-            set({ status: 'unauthenticated', user: null, isLoading: false });
-          }
-        }
-      } catch {
-        await SecureAuthStorage.clearSession();
-        setApiAuthToken(null);
-        set({ status: 'unauthenticated', user: null, isLoading: false });
+        });
       }
     },
 
@@ -225,6 +255,7 @@ export const useAuthStore = create<AuthState>((set) => {
         // Continue clearing client state even if server logout fails
       } finally {
         await SecureAuthStorage.clearSession();
+        await forgetCachedUser();
         setApiAuthToken(null);
         void signOutOfGoogle(); // the Google account picker shows again next time
         set({ status: 'unauthenticated', user: null, isLoading: false, errorMessage: null });
@@ -233,4 +264,11 @@ export const useAuthStore = create<AuthState>((set) => {
 
     clearError: () => set({ errorMessage: null }),
   };
+});
+
+// Keep the offline copy of the account current (sign-in, onboarding, profile edits).
+useAuthStore.subscribe((st, prev) => {
+  if (st.status === 'authenticated' && st.user && st.user !== prev.user) {
+    AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(st.user)).catch(() => undefined);
+  }
 });

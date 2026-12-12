@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useBillingStore } from '../stores/billingStore.js';
 import { Icon } from './common/index.js';
-import { GradientFill } from './common/GradientFill.js';
 import { tapFeedback } from '../utils/motion.js';
 
 import { darkThemeColors } from '../theme/index.js';
@@ -41,7 +40,7 @@ export const PromoCodeBox: React.FC = () => {
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
         accessibilityRole="button"
       >
-        <Text style={styles.rowEmoji}>🎁</Text>
+        <Icon name="gift" size={18} color={darkThemeColors.textPrimary} />
         <Text style={styles.rowText}>Have a code?</Text>
         <Icon name="arrow-right" size={16} color={darkThemeColors.textSecondary} />
       </Pressable>
@@ -50,14 +49,6 @@ export const PromoCodeBox: React.FC = () => {
 
   return (
     <View style={styles.box}>
-      <GradientFill
-        radial
-        colors={[
-          ['#FFFFFF', 0.10],
-          ['#FFFFFF', 0.06],
-          ['#1A1428', 0],
-        ]}
-      />
       <Text style={styles.title}>Enter your code</Text>
       <Text style={styles.sub}>Free Premium days or coins — from Loveek or a friend.</Text>
       <View style={styles.inputRow}>
@@ -87,9 +78,8 @@ export const PromoCodeBox: React.FC = () => {
           ]}
           accessibilityRole="button"
         >
-          <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />
           {busy ? (
-            <ActivityIndicator color={darkThemeColors.textPrimary} />
+            <ActivityIndicator color={darkThemeColors.accentText} />
           ) : (
             <Text style={styles.applyText}>Apply</Text>
           )}
@@ -120,8 +110,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 16,
     backgroundColor: darkThemeColors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
   },
   rowIcon: {
     width: 32,
@@ -137,10 +125,7 @@ const styles = StyleSheet.create({
   box: {
     padding: 16,
     borderRadius: 20,
-    overflow: 'hidden',
     backgroundColor: darkThemeColors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderStrong,
   },
   title: { color: darkThemeColors.textPrimary, fontSize: 17, fontWeight: '800' },
   sub: { color: darkThemeColors.textSecondary, fontSize: 13, marginTop: 2 },
@@ -150,10 +135,10 @@ const styles = StyleSheet.create({
     height: 50,
     color: darkThemeColors.textPrimary,
     backgroundColor: darkThemeColors.surface,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: darkThemeColors.borderStrong,
-    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: darkThemeColors.border,
+    paddingHorizontal: 18,
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: 2,
@@ -161,14 +146,14 @@ const styles = StyleSheet.create({
   apply: {
     width: 92,
     height: 50,
-    borderRadius: 14,
-    overflow: 'hidden',
+    borderRadius: 999,
+    backgroundColor: darkThemeColors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   off: { opacity: 0.5 },
-  applyText: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '800' },
+  applyText: { color: darkThemeColors.accentText, fontSize: 15, fontWeight: '800' },
   result: { marginTop: 10, fontSize: 14, fontWeight: '700' },
   ok: { color: darkThemeColors.success },
-  bad: { color: darkThemeColors.textPrimary },
+  bad: { color: darkThemeColors.danger },
 });

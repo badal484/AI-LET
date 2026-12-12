@@ -15,7 +15,7 @@ import { darkThemeColors } from '../../theme/colors.js';
 import { spacing } from '../../theme/spacing.js';
 import { useBillingStore } from '../../stores/billingStore.js';
 import { CreditTransactionItem } from '@ai-companion/types';
-import { IconButton } from '../../components/common/index.js';
+import { ScreenHeader } from '../../components/common/index.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
 
 interface PackOption {
@@ -105,20 +105,7 @@ export const CreditWalletScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      {/* Top Header */}
-      <View style={styles.topBar}>
-        <View style={styles.topBarInner}>
-          <IconButton
-            icon="arrow-left"
-            size="sm"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Go back"
-          />
-          <Text style={styles.headerTitle}>AI Credits Wallet</Text>
-          <View style={{ width: 36 }} />
-        </View>
-      </View>
+      <ScreenHeader title="Coins" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Wallet Balance Hero Card */}

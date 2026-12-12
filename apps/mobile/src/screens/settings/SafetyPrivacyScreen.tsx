@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, Linking } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Icon, type IconName, ScreenHeader } from '../../components/common/index.js';
+import { ListGroup, ListRow, ScreenHeader, SectionLabel } from '../../components/common/index.js';
 import { privacyApi, type BlockedItem } from '../../services/api/privacyApi.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { darkThemeColors, spacing, radius } from '../../theme/index.js';
@@ -88,19 +88,6 @@ export const SafetyPrivacyScreen: React.FC = () => {
       },
     ]);
 
-  const action = (icon: IconName, title: string, sub: string, onPress: () => void, key: typeof busy, first = false, danger = false) => (
-    <Pressable style={({ pressed }) => [styles.row, !first && styles.rowBorder, pressed && styles.pressed]} onPress={onPress} disabled={busy !== null} accessibilityRole="button">
-      <View style={[styles.icon, danger && styles.iconDanger]}>
-        <Icon name={icon} size={16} color={danger ? darkThemeColors.danger : darkThemeColors.accent} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.rowTitle, danger && { color: darkThemeColors.danger }]}>{title}</Text>
-        <Text style={styles.rowSub}>{sub}</Text>
-      </View>
-      {busy === key ? <ActivityIndicator size="small" color={darkThemeColors.accent} /> : <Icon name="arrow-right" size={12} color={darkThemeColors.textMuted} />}
-    </Pressable>
-  );
-
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Privacy & account" onBack={() => navigation.goBack()} />
@@ -110,25 +97,41 @@ export const SafetyPrivacyScreen: React.FC = () => {
           Your chats are private. Our team never reads them, except a logged safety review if something serious is reported. Want a copy of your data? Ask us in Help & contact us.
         </Text>
 
-        <View style={styles.card}>
-          {action('brain', 'Make everyone forget me', 'Delete everything they remember about you', forget, 'forget', true)}
-        </View>
+        <SectionLabel>Memory</SectionLabel>
+        <ListGroup>
+          <ListRow
+            icon="brain"
+            title="Make everyone forget me"
+            subtitle={busy === 'forget' ? 'Working…' : 'Delete everything they remember about you'}
+            accessory="none"
+            disabled={busy !== null}
+            onPress={forget}
+          />
+        </ListGroup>
 
         {blocks.length > 0 && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Blocked</Text>
-            {blocks.map((b) => (
-              <View key={b.id} style={[styles.row, styles.rowBorder]}>
-                <Text style={[styles.rowTitle, { flex: 1 }]}>{b.targetDisplayName || 'Blocked'}</Text>
-                <Pressable onPress={() => unblock(b)} hitSlop={8}>
-                  <Text style={styles.unblock}>Unblock</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
+          <>
+            <SectionLabel>Blocked</SectionLabel>
+            <ListGroup>
+              {blocks.map((b) => (
+                <ListRow key={b.id} title={b.targetDisplayName || 'Blocked'} value="Unblock" accessory="none" onPress={() => unblock(b)} />
+              ))}
+            </ListGroup>
+          </>
         )}
 
-        <View style={styles.card}>{action('trash', 'Delete account', 'Deleted after 14 days — sign in to cancel', deleteAccount, 'delete', true, true)}</View>
+        <SectionLabel>Account</SectionLabel>
+        <ListGroup>
+          <ListRow
+            icon="trash"
+            title="Delete account"
+            subtitle={busy === 'delete' ? 'Working…' : 'Deleted after 14 days — sign in to cancel'}
+            accessory="none"
+            destructive
+            disabled={busy !== null}
+            onPress={deleteAccount}
+          />
+        </ListGroup>
         <View style={legalLinks.row}>
           <Text style={legalLinks.link} onPress={() => Linking.openURL(LEGAL_URLS.privacy).catch(() => undefined)}>Privacy policy</Text>
           <Text style={legalLinks.dot}>·</Text>

@@ -1,6 +1,6 @@
 import { AGE_BLUR_RADIUS, AgeRestrictedBadge, ageRestricted, openIfAllowed } from '../../components/common/AgeRestricted.js';
 import React, { useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -8,7 +8,7 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import { DiscoveryApi } from '../../services/api/discoveryApi.js';
 import type { RootStackParamList } from '../../navigation/types.js';
 import type { CharacterCatalogItem } from '@ai-companion/types';
-import { IconButton, Skeleton } from '../../components/common/index.js';
+import { Chip, ChipRow, ScreenHeader, Skeleton } from '../../components/common/index.js';
 import { BottomFade } from '../../components/common/BottomFade.js';
 import { PressableScale } from '../../components/common/PressableScale.js';
 import { FallbackImage } from '../../components/common/FallbackImage.js';
@@ -89,33 +89,20 @@ export const CategoryBrowserScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <IconButton icon="arrow-left" size="sm" variant="surface" onPress={() => navigation.goBack()} accessibilityLabel="Go back" />
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {title}
-          </Text>
-          {count > 0 && <Text style={styles.headerSubtitle}>{count === 1 ? '1 person to talk to' : `${count} people to talk to`}</Text>}
-        </View>
-      </View>
+      <ScreenHeader
+        title={title}
+        subtitle={count > 0 ? (count === 1 ? '1 person to talk to' : `${count} people to talk to`) : undefined}
+        onBack={() => navigation.goBack()}
+        style={{ paddingTop: insets.top + 8 }}
+      />
 
       {category?.tags && category.tags.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tagsScroll} style={styles.tagsBar}>
+        <ChipRow style={styles.tagsBar}>
           {[{ id: 'all', slug: null as string | null, displayName: 'All' }, ...category.tags].map((tag) => {
             const active = selectedTag === tag.slug;
-            return (
-              <TouchableOpacity
-                key={tag.id}
-                style={[styles.filterPill, active && styles.filterPillActive]}
-                onPress={() => setSelectedTag(tag.slug === null || active ? null : tag.slug)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{tag.displayName}</Text>
-              </TouchableOpacity>
-            );
+            return <Chip key={tag.id} label={tag.displayName} selected={active} onPress={() => setSelectedTag(tag.slug === null || active ? null : tag.slug)} />;
           })}
-        </ScrollView>
+        </ChipRow>
       )}
 
       {isLoading ? (

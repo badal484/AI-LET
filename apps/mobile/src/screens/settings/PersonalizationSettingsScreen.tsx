@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Switch,
   FlatList,
-  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +15,7 @@ import { typography } from '../../theme/typography.js';
 import { RelationshipApi } from '../../services/api/relationshipApi.js';
 import type { UserRelationshipSettingsData } from '@ai-companion/types';
 import { AppAlert } from '../../components/common/AppDialog.js';
+import { Skeleton } from '../../components/common/Skeleton.js';
 
 export const PersonalizationSettingsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -114,8 +114,10 @@ export const PersonalizationSettingsScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator size="large" color={darkThemeColors.accent} />
+      <View style={[styles.container, { padding: 16, paddingTop: 72, gap: 12 }]}>
+        <Skeleton height={120} borderRadius={18} />
+        <Skeleton height={120} borderRadius={18} />
+        <Skeleton height={80} borderRadius={18} />
       </View>
     );
   }

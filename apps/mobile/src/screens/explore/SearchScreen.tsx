@@ -5,7 +5,6 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -20,8 +19,11 @@ import {
   Badge,
   Skeleton,
   EmptyState,
-  IconButton,
   Icon,
+  Chip,
+  ChipRow,
+  RoundButton,
+  SectionLabel,
 } from '../../components/common/index.js';
 import { darkThemeColors, spacing, radius } from '../../theme/index.js';
 import type { CharacterCatalogItem } from '@ai-companion/types';
@@ -41,7 +43,7 @@ export const SearchScreen: React.FC = () => {
     route.params?.category,
   );
 
-  const { recentSearches, addRecentSearch, removeRecentSearch, clearRecentSearches } =
+  const { recentSearches, addRecentSearch, clearRecentSearches } =
     useDiscoveryStore();
 
   // Debounce search query by 300ms
@@ -113,16 +115,7 @@ export const SearchScreen: React.FC = () => {
       {/* Top Search Input Bar */}
       <View style={[styles.searchBarContainer, { paddingTop: insets.top + spacing.xs }]}>
         <View style={styles.searchHeaderRow}>
-          {navigation.canGoBack() && (
-            <IconButton
-              icon="←"
-              size="sm"
-              variant="ghost"
-              onPress={navigation.goBack}
-              accessibilityLabel="Back"
-              style={{ marginRight: spacing.xs }}
-            />
-          )}
+          {navigation.canGoBack() && <RoundButton icon="chevron-left" label="Back" onPress={navigation.goBack} />}
           <View style={{ flex: 1 }}>
             <SearchInput
               value={query}
@@ -133,78 +126,32 @@ export const SearchScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Category Pills Bar */}
-      <View style={styles.categoriesBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryScroll}
-        >
-          <TouchableOpacity
-            style={[
-              styles.categoryPill,
-              selectedCategory === undefined && styles.categoryPillActive,
-            ]}
-            onPress={() => setSelectedCategory(undefined)}
-            accessibilityRole="button"
-            accessibilityLabel="Filter by all genres"
-          >
-            <Text
-              style={[
-                styles.categoryPillText,
-                selectedCategory === undefined && styles.categoryPillTextActive,
-              ]}
-            >
-              All Genres
-            </Text>
-          </TouchableOpacity>
-          {(categories || []).map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              style={[
-                styles.categoryPill,
-                selectedCategory === cat.slug && styles.categoryPillActive,
-              ]}
-              onPress={() => handleToggleCategory(cat.slug)}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter by genre ${cat.displayName}`}
-            >
-              <Text
-                style={[
-                  styles.categoryPillText,
-                  selectedCategory === cat.slug && styles.categoryPillTextActive,
-                ]}
-              >
-                {cat.displayName}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+      {/* Category filter */}
+      <ChipRow style={styles.categoriesBar}>
+        <Chip label="All" selected={selectedCategory === undefined} onPress={() => setSelectedCategory(undefined)} />
+        {(categories || []).map((cat) => (
+          <Chip key={cat.id} label={cat.displayName} selected={selectedCategory === cat.slug} onPress={() => handleToggleCategory(cat.slug)} />
+        ))}
+      </ChipRow>
 
       {/* Recent Searches */}
       {!debouncedQuery && recentSearches.length > 0 && (
         <View style={styles.recentContainer}>
           <View style={styles.recentHeader}>
-            <Text style={styles.recentTitle}>Recent Searches</Text>
+            <SectionLabel style={styles.recentLabel}>Recent</SectionLabel>
             <TouchableOpacity onPress={clearRecentSearches} accessibilityLabel="Clear all recent searches">
-              <Text style={styles.clearAllText}>Clear All</Text>
+              <Text style={styles.clearAllText}>Clear</Text>
             </TouchableOpacity>
           </View>
           <View style={styles.recentChipsWrap}>
             {recentSearches.map((term, idx) => (
-              <View key={idx} style={styles.recentChip}>
-                <TouchableOpacity onPress={() => handleSelectRecent(term)} accessibilityRole="button">
-                  <Text style={styles.recentChipText}>{term}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => removeRecentSearch(term)}
-                  style={styles.removeChipButton}
-                  accessibilityLabel={`Remove ${term} from recent searches`}
-                >
-                  <Icon name="close" size={10} color={darkThemeColors.textMuted} />
-                </TouchableOpacity>
-              </View>
+              <Chip
+                key={idx}
+                label={term}
+                selected={false}
+                onPress={() => handleSelectRecent(term)}
+                leading={<Icon name="search" size={13} color={darkThemeColors.textMuted} />}
+              />
             ))}
           </View>
         </View>
@@ -228,11 +175,11 @@ export const SearchScreen: React.FC = () => {
             <View style={{ paddingVertical: spacing.xl }}>
               <EmptyState
                 icon="search"
-                title="No companions found"
+                title="No one by that name yet"
                 description={
                   debouncedQuery
                     ? `We couldn't find any companions matching "${debouncedQuery}".`
-                    : 'Try searching by character name, category, or personality trait.'
+                    : 'Search by name, what they do, or a vibe — "funny", "mentor", "fitness".'
                 }
               />
 
@@ -287,6 +234,7 @@ export const SearchScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  recentLabel: { marginTop: 0, marginBottom: 0 },
   container: {
     flex: 1,
     backgroundColor: darkThemeColors.background,
@@ -297,6 +245,7 @@ const styles = StyleSheet.create({
     backgroundColor: darkThemeColors.background,
   },
   searchHeaderRow: {
+    gap: 10,
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',

@@ -53,9 +53,8 @@ import { ComposerActionButton } from '../../components/chat/ComposerActionButton
 import { GiftBurst } from '../../components/chat/GiftBurst.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { GiftsApi, type GiftItem } from '../../services/api/giftsApi.js';
-import { ProgressBar } from '../../components/common/Kit.js';
+import { ListGroup, ListRow, ProgressBar, SectionLabel } from '../../components/common/Kit.js';
 import { ChatBackdrop } from '../../components/chat/ChatBackdrop.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
 
 import { darkThemeColors } from '../../theme/index.js';
 /** The "…" typing bubble's timestamp: fixed, so it doesn't count as a new message every render. */
@@ -997,11 +996,9 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
   const renderEmptyState = () => {
     if (isHistoryLoading || allMessages.length > 0) return null;
 
-    const starters = [
-      'Hello! Kaise ho?',
-      'Tell me something interesting about you!',
-      'I had a long day, tell me a comforting thought.',
-    ];
+    // Their own first lines (from the admin console) when they have them; a neutral set otherwise.
+    const own = ((characterProfile as { conversationStarters?: string[] } | undefined)?.conversationStarters ?? []).filter(Boolean);
+    const starters = own.length ? own.slice(0, 3) : ['Hii! Kaise ho?', 'Apne baare mein kuch batao', 'Aaj ka din thoda lamba tha'];
 
     return (
       <View style={styles.emptyContainer}>
@@ -1015,7 +1012,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
         <Text style={styles.emptyBio}>{characterTagline}</Text>
 
         <View style={styles.startersContainer}>
-          <Text style={styles.startersHeader}>Start with</Text>
+          <SectionLabel>Start with</SectionLabel>
           {starters.map((starter, i) => (
             <TouchableOpacity
               key={i}
@@ -1295,18 +1292,14 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
             onPress={() => setIsGiftModalVisible(false)}
           >
             <TouchableOpacity activeOpacity={1} onPress={() => undefined} style={styles.giftSheetContent}>
-              <View style={styles.giftGlow} pointerEvents="none">
-                <GradientFill radial colors={[['#FFFFFF', 0.10], ['#FFFFFF', 0.10], ['#140E24', 0]]} />
-              </View>
               <View style={styles.sheetHandle} />
               <View style={styles.giftHeader}>
                 <View style={styles.giftAvatarRing}>
-                  <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />
                   <Avatar uri={characterAvatarUrl} name={characterName} size="md" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.giftSheetTitle}>Make {companionFirstName} smile</Text>
-                  <Text style={styles.giftSheetHint}>Send a little something 💝</Text>
+                  <Text style={styles.giftSheetHint}>Send a little something</Text>
                 </View>
                 {giftCatalog?.charged === false ? null : (
                   <TouchableOpacity
@@ -1337,7 +1330,6 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                       accessibilityRole="button"
                       accessibilityLabel={`${gift.name}, ${gift.coins} coins${short ? ', not enough coins' : ''}`}
                     >
-                      {top && <GradientFill colors={[['#FFFFFF', 0.10], ['#FFFFFF', 0.10]]} vertical />}
                       {top && (
                         <View style={styles.topGiftRibbon}>
                           <Text style={styles.topGiftRibbonText}>SPECIAL</Text>
@@ -1360,7 +1352,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               </View>
 
               <View style={styles.giftSheetFooter}>
-                <Text style={styles.giftSheetFooterText}>✨ Gifts deepen your bond & unlock romantic reactions</Text>
+                <Text style={styles.giftSheetFooterText}>Gifts bring you closer</Text>
               </View>
             </TouchableOpacity>
           </TouchableOpacity>
@@ -1378,49 +1370,44 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
             activeOpacity={1}
             onPress={() => setIsMenuVisible(false)}
           >
-            <View style={styles.menuSheetContent}>
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  setIsMenuVisible(false);
-                  if (characterEffectiveId) {
-                    navigation.navigate('CharacterDetail', {
-                      characterId: characterEffectiveId,
-                      characterSlug: characterEffectiveSlug,
-                    });
-                  }
-                }}
-              >
-                <Text style={styles.menuItemText}>View Profile & Lore</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={handleClearChat}>
-                <Text style={styles.menuItemText}>Clear chat</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.menuItem} onPress={handleStartFresh}>
-                <Text style={[styles.menuItemText, { color: darkThemeColors.danger }]}>Start fresh with {characterName}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={() => {
-                  setIsMenuVisible(false);
-                  setTimeout(() => setIsReportModalVisible(true), 150);
-                }}
-              >
-                <Text style={[styles.menuItemText, { color: darkThemeColors.gold }]}>
-                  Report Character Behavior
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.menuItem, { borderBottomWidth: 0 }]}
-                onPress={() => setIsMenuVisible(false)}
-              >
-                <Text style={[styles.menuItemText, { color: darkThemeColors.textSecondary }]}>Close</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity activeOpacity={1} onPress={() => undefined} style={[styles.menuSheetContent, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+              <View style={styles.sheetGrab} />
+              <View style={styles.menuHead}>
+                <Avatar uri={characterAvatarUrl} name={characterName} size="md" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>{characterName}</Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>{stageInfo.label} · {intimacyPercent}%</Text>
+                </View>
+              </View>
+              <ListGroup>
+                <ListRow
+                  icon="user"
+                  title="View profile"
+                  onPress={() => {
+                    setIsMenuVisible(false);
+                    if (characterEffectiveId) {
+                      navigation.navigate('CharacterDetail', {
+                        characterId: characterEffectiveId,
+                        characterSlug: characterEffectiveSlug,
+                      });
+                    }
+                  }}
+                />
+                <ListRow icon="chat" title="Clear chat" subtitle="Messages go, memories stay" accessory="none" onPress={handleClearChat} />
+                <ListRow icon="trash" title={`Start fresh with ${companionFirstName}`} subtitle="They forget everything" accessory="none" destructive onPress={handleStartFresh} />
+              </ListGroup>
+              <ListGroup style={styles.menuGroupGap}>
+                <ListRow
+                  icon="flag"
+                  title="Report a reply"
+                  accessory="none"
+                  onPress={() => {
+                    setIsMenuVisible(false);
+                    setTimeout(() => setIsReportModalVisible(true), 150);
+                  }}
+                />
+              </ListGroup>
+            </TouchableOpacity>
           </TouchableOpacity>
         </Modal>
 
@@ -2091,33 +2078,34 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: darkThemeColors.scrim,
     justifyContent: 'flex-end',
   },
   giftSheetContent: {
     backgroundColor: darkThemeColors.surface,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    paddingHorizontal: 18,
-    paddingTop: 12,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     paddingBottom: 30,
-    borderWidth: 1,
-    borderColor: darkThemeColors.border,
     overflow: 'hidden',
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
   giftGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
   sheetHandle: {
-    width: 44,
-    height: 4.5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: darkThemeColors.borderStrong,
     alignSelf: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   giftHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  giftAvatarRing: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  giftSheetTitle: { fontSize: 20, fontWeight: '900', color: darkThemeColors.textPrimary, letterSpacing: -0.2 },
-  giftSheetHint: { fontSize: 13.5, color: darkThemeColors.textPrimary, marginTop: 2, fontWeight: '600' },
+  giftAvatarRing: { alignItems: 'center', justifyContent: 'center' },
+  giftSheetTitle: { fontSize: 20, fontWeight: '800', color: darkThemeColors.textPrimary, letterSpacing: -0.2 },
+  giftSheetHint: { fontSize: 13.5, color: darkThemeColors.textSecondary, marginTop: 2 },
   walletPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2146,19 +2134,19 @@ const styles = StyleSheet.create({
   giftGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   giftItem: {
     width: '31.8%',
-    backgroundColor: darkThemeColors.surfaceHover,
-    borderRadius: 22,
-    paddingTop: 16,
-    paddingBottom: 14,
+    backgroundColor: darkThemeColors.surfaceElevated,
+    borderRadius: 18,
+    paddingTop: 14,
+    paddingBottom: 12,
     alignItems: 'center',
-    borderWidth: 1.2,
-    borderColor: darkThemeColors.borderStrong,
+    borderWidth: 1,
+    borderColor: 'transparent',
     overflow: 'hidden',
   },
   giftItemTop: {
     borderColor: darkThemeColors.borderStrong,
-    borderWidth: 1.8,
-    backgroundColor: darkThemeColors.surfaceElevated,
+    borderWidth: 1,
+    backgroundColor: darkThemeColors.surfaceHover,
   },
   topGiftRibbon: {
     position: 'absolute',
@@ -2181,10 +2169,8 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    marginBottom: 8,
+    backgroundColor: 'transparent',
+    marginBottom: 6,
     marginTop: 2,
   },
   giftIconHaloTop: {
@@ -2214,20 +2200,25 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   giftSheetFooterText: {
-    color: darkThemeColors.textPrimary,
+    color: darkThemeColors.textMuted,
     fontSize: 12.5,
-    fontWeight: '600',
     textAlign: 'center',
   },
   menuSheetContent: {
-    backgroundColor: darkThemeColors.surfaceElevated,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: darkThemeColors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
+  sheetGrab: { width: 40, height: 4, borderRadius: 2, backgroundColor: darkThemeColors.borderStrong, alignSelf: 'center', marginBottom: 14 },
+  menuHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14, paddingHorizontal: 4 },
+  menuTitle: { fontSize: 17, fontWeight: '700', color: darkThemeColors.textPrimary },
+  menuSub: { fontSize: 13, color: darkThemeColors.textSecondary, marginTop: 1 },
+  menuGroupGap: { marginTop: 10 },
   menuItem: {
     paddingVertical: 15,
     borderBottomWidth: 1,

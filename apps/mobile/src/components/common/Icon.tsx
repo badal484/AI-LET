@@ -1,7 +1,10 @@
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
 import {
+  WifiOff,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
   Coins,
   ArrowRight,
   ArrowUp,
@@ -110,12 +113,18 @@ export type IconName =
   | 'pencil'
   | 'chevron-left'
   | 'chevron-right'
+  | 'chevron-up'
+  | 'wifi-off'
+  | 'chevron-down'
   | 'crown'
   | 'coins';
 
 const ICONS: Record<IconName, LucideIcon> = {
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,
+  'chevron-up': ChevronUp,
+  'wifi-off': WifiOff,
+  'chevron-down': ChevronDown,
   crown: Crown,
   coins: Coins,
   bell: Bell,

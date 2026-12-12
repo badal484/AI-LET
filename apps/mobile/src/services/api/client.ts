@@ -4,6 +4,8 @@ import { SecureAuthStorage } from '../auth/SecureAuthStorage.js';
 
 import { API_BASE_URL } from '../../config/appInfo.js';
 import { noteMaintenanceError } from '../../stores/maintenanceStore.js';
+import { reportNetworkFailure, reportNetworkSuccess } from '../network/connectivity.js';
+import { errorKind } from '../network/errorKind.js';
 
 export { API_BASE_URL };
 
@@ -20,9 +22,13 @@ function onRefreshed(token: string) {
   refreshSubscribers = [];
 }
 
-function onRefreshFailed() {
+/** The refresh failed: every request waiting for it fails too (instead of hanging). Only a real "no" from the
+ *  server ends the session; a network failure leaves the user signed in. */
+function onRefreshFailed(sessionEnded = true) {
+  const waiting = refreshSubscribers;
   refreshSubscribers = [];
-  if (onSessionExpiredCallback) {
+  waiting.forEach((cb) => cb(''));
+  if (sessionEnded && onSessionExpiredCallback) {
     onSessionExpiredCallback();
   }
 }
@@ -87,8 +93,14 @@ export class ApiClient {
 
       // Response Interceptor: Single-flight refresh mutex queue
       ApiClient.instance.interceptors.response.use(
-        response => response,
+        response => {
+          reportNetworkSuccess();
+          return response;
+        },
         async (error: AxiosError<ApiErrorResponse>) => {
+          // No answer at all (offline, timeout): the app goes into "offline" mode. Any answer means we're online.
+          if (error.response) reportNetworkSuccess();
+          else if (!axios.isCancel(error)) reportNetworkFailure();
           const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
           // If error is 401 and request hasn't already been retried
@@ -150,9 +162,19 @@ export class ApiClient {
                 originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
               }
               return ApiClient.getInstance()(originalRequest);
-            } catch {
+            } catch (refreshError) {
               isRefreshing = false;
-              onRefreshFailed();
+              const offline = errorKind(refreshError) === 'network' || errorKind(refreshError) === 'server';
+              onRefreshFailed(!offline);
+              // Only a server that answers "no" ends the session. A refresh that couldn't reach the server
+              // (offline, timeout, server waking up) keeps the user signed in; the next request tries again.
+              if (offline) {
+                return Promise.reject({
+                  code: 'NETWORK_ERROR',
+                  message: 'No internet connection. Check your connection and try again.',
+                  timestamp: new Date().toISOString(),
+                });
+              }
               await SecureAuthStorage.clearSession();
               ApiClient.setAuthToken(null);
 
@@ -174,7 +196,7 @@ export class ApiClient {
 
           const fallbackError = {
             code: 'NETWORK_ERROR',
-            message: error.message || 'Unable to connect to server. Please check your connection.',
+            message: error.code === 'ECONNABORTED' ? 'This is taking too long. Check your connection and try again.' : 'No internet connection. Check your connection and try again.',
             timestamp: new Date().toISOString(),
           };
 

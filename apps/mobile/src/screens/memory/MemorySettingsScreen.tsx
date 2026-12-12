@@ -13,7 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { memoryApi } from '../../services/api/memoryApi.js';
 import {
-  IconButton,
+  ScreenHeader,
   Button,
   Badge,
   SearchInput,
@@ -166,12 +166,7 @@ export const MemorySettingsScreen: React.FC = () => {
   if (isLoading) {
     return (
       <View style={styles.container}>
-        <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-          <View style={styles.headerInner}>
-            <IconButton icon="←" size="sm" variant="ghost" onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-            <Text style={styles.title}>Memory & Privacy</Text>
-          </View>
-        </View>
+        <ScreenHeader title="Memory" onBack={() => navigation.goBack()} style={{ paddingTop: insets.top + spacing.xs }} />
         <View style={[styles.loadingContainer, { paddingBottom: insets.bottom + spacing.xl }]}>
           <Skeleton.Card height={90} />
           <Skeleton.Card height={90} />
@@ -183,22 +178,12 @@ export const MemorySettingsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-        <View style={styles.headerInner}>
-          <IconButton
-            icon="←"
-            size="sm"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-            accessibilityLabel="Back"
-          />
-          <View style={{ flex: 1, marginLeft: spacing.xs }}>
-            <Text style={styles.title}>Memory & Privacy</Text>
-            <Text style={styles.subtitle}>Control what companions remember about you</Text>
-          </View>
-        </View>
-      </View>
+      <ScreenHeader
+        title="Memory"
+        subtitle="What they remember about you"
+        onBack={() => navigation.goBack()}
+        style={{ paddingTop: insets.top + spacing.xs }}
+      />
 
       <ScrollView
         style={styles.scrollContainer}

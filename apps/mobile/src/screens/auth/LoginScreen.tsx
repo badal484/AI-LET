@@ -71,11 +71,11 @@ export const LoginScreen: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: darkThemeColors.background },
-  scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32, maxWidth: 440, width: '100%', alignSelf: 'center' },
-  actions: { marginTop: 40, gap: 14 },
+  scroll: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, maxWidth: 440, width: '100%', alignSelf: 'center' },
+  actions: { marginTop: 28, gap: 12 },
   error: { color: darkThemeColors.danger, fontSize: 13, textAlign: 'center' },
-  demo: { alignItems: 'center', paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: darkThemeColors.borderStrong },
+  demo: { alignItems: 'center', paddingVertical: 12, borderRadius: 999, borderWidth: 1, borderColor: darkThemeColors.borderStrong },
   demoText: { color: darkThemeColors.textPrimary, fontSize: 13, fontWeight: '600' },
-  legal: { color: darkThemeColors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 28, lineHeight: 18 },
+  legal: { color: darkThemeColors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 18, lineHeight: 18 },
   link: { color: darkThemeColors.textPrimary, textDecorationLine: 'underline' },
 });

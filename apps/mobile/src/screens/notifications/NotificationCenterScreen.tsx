@@ -13,7 +13,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { RootStackParamList } from '../../navigation/types.js';
 import {
-  IconButton,
+  ScreenHeader,
   Icon,
   type IconName,
   Badge,
@@ -173,30 +173,19 @@ export const NotificationCenterScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-        <View style={styles.headerInner}>
-          <IconButton
-            icon="arrow-left"
-            size="sm"
-            variant="ghost"
-            onPress={navigation.goBack}
-            accessibilityLabel="Back"
-          />
-          <View style={{ flex: 1, marginLeft: spacing.xs }}>
-            <Text style={styles.headerTitle}>Notifications</Text>
-            <Text style={styles.headerSubtitle}>
-              {unreadCount > 0 ? `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}` : 'All caught up'}
-            </Text>
-          </View>
-
-          {unreadCount > 0 && (
-            <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllReadBtn}>
+      <ScreenHeader
+        title="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+        onBack={navigation.goBack}
+        style={{ paddingTop: insets.top + spacing.xs }}
+        right={
+          unreadCount > 0 ? (
+            <TouchableOpacity onPress={handleMarkAllRead} style={styles.markAllReadBtn} accessibilityRole="button">
               <Text style={styles.markAllReadText}>Mark all read</Text>
             </TouchableOpacity>
-          )}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
 
       {/* Category Tabs */}
       <View style={styles.tabsContainer}>

@@ -1,6 +1,6 @@
 import { LimitReached } from '../services/limitReached.js';
-import React, { useEffect, useRef } from 'react';
-import { View, ActivityIndicator, StyleSheet, StatusBar, AppState } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, StyleSheet, StatusBar, AppState } from 'react-native';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
@@ -38,11 +38,15 @@ import { billingApi } from '../services/api/billingApi.js';
 import { loadUpiConfig, flushPendingPaymentConfirmation } from '../services/razorpayCheckout.js';
 import { useNotificationStore } from '../stores/notificationStore.js';
 import { CampaignMessages } from '../components/CampaignMessages.js';
+import { AnimatedSplash } from '../components/AnimatedSplash.js';
+import { OfflineBanner, OfflineStartScreen } from '../components/OfflineBanner.js';
+import { installConnectivity, useConnectivity } from '../services/network/connectivity.js';
 import { AppAlert } from '../components/common/AppDialog.js';
 
 // Persistent storage must be attached before anything reads a session, draft or queued event.
 installStorageEngines();
 initCrashReporting();
+installConnectivity();
 Analytics.initialize({ appVersion: APP_VERSION }).catch(() => undefined);
 
 const queryClient = new QueryClient({
@@ -145,6 +149,14 @@ export const AppContent: React.FC = () => {
       }),
     [navigationRef],
   );
+
+  // Back online: what isn't in the query cache (wallet, plan, UPI setup) loads again; queries refetch by themselves.
+  const backOnlineAt = useConnectivity((c) => c.backOnlineAt);
+  useEffect(() => {
+    if (!backOnlineAt || useAuthStore.getState().status !== 'authenticated') return;
+    void useBillingStore.getState().loadBillingState();
+    void loadUpiConfig();
+  }, [backOnlineAt]);
 
   // Analytics identity follows the verified session (the server still attributes by token).
   const userId = user?.id;
@@ -257,11 +269,12 @@ export const AppContent: React.FC = () => {
   }, []);
 
   if (status === 'initializing') {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={darkThemeColors.accent} />
-      </View>
-    );
+    // See-through: Android's launch window, then the animated splash (App below), cover this while the account loads.
+    return <View style={{ flex: 1 }} />;
+  }
+
+  if (status === 'offline') {
+    return <OfflineStartScreen onRetry={() => void bootstrap()} />;
   }
 
   if (status === 'account-suspended') {
@@ -310,6 +323,8 @@ export const AppContent: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  const status = useAuthStore((st) => st.status);
+  const [splashDone, setSplashDone] = useState(false);
   return (
     <ErrorBoundary>
       <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
@@ -322,6 +337,8 @@ export const App: React.FC = () => {
           <PushPrimerHost />
           <Toast />
           <DialogHost />
+          <OfflineBanner />
+          {!splashDone && <AnimatedSplash ready={status !== 'initializing'} onDone={() => setSplashDone(true)} />}
         </SafeAreaProvider>
       </PersistQueryClientProvider>
     </ErrorBoundary>

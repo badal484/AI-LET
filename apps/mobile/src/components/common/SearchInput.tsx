@@ -7,7 +7,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Icon } from './Icon.js';
-import { darkThemeColors, spacing, radius } from '../../theme/index.js';
+import { darkThemeColors, spacing } from '../../theme/index.js';
 
 export interface SearchInputProps {
   value: string;
@@ -38,7 +38,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
         autoFocus={autoFocus}
         returnKeyType="search"
         onSubmitEditing={onSubmitEditing}
-        selectionColor={darkThemeColors.accent}
+        selectionColor={darkThemeColors.textPrimary}
         accessibilityRole="search"
         accessibilityLabel="Search companions"
       />
@@ -60,12 +60,10 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: darkThemeColors.surfaceElevated,
-    borderRadius: radius.lg,
+    backgroundColor: darkThemeColors.surface,
+    borderRadius: 999,
     paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
-    height: 48,
+    height: 44,
   },
   searchIcon: {
     fontSize: 16,

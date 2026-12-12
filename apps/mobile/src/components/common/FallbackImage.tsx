@@ -41,7 +41,7 @@ export const FallbackImage: React.FC<{
       {/* Subtle placeholder while image is downloading */}
       {!isLoaded && (
         <View style={StyleSheet.absoluteFill}>
-          <GradientFill colors={['#1E172E', darkThemeColors.surfaceElevated]} vertical />
+          <GradientFill colors={[darkThemeColors.surfaceHover, darkThemeColors.surfaceElevated]} vertical />
         </View>
       )}
       <Image

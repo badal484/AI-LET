@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { prefersReducedMotion, tapFeedback } from '../../utils/motion.js';
-import { GradientFill } from './GradientFill.js';
 import { Icon } from './Icon.js';
 
 import { darkThemeColors } from '../../theme/index.js';
@@ -98,7 +97,7 @@ export const DialogHost: React.FC = () => {
   const mainButton = [...buttons].reverse().find((b) => b.style !== 'cancel' && b.style !== 'destructive');
   const kindOf = (b: AppAlertButton): 'main' | 'danger' | 'quiet' =>
     b.style === 'destructive' ? 'danger' : b.style === 'cancel' ? 'quiet' : b === mainButton ? 'main' : 'quiet';
-  // A risky choice (delete, forget) gets a red warning badge and glow; everything else the app's purple.
+  // A risky choice (delete, forget) gets a small red warning mark.
   const risky = buttons.some((b) => b.style === 'destructive');
 
   return (
@@ -110,10 +109,12 @@ export const DialogHost: React.FC = () => {
           accessibilityRole="alert"
           accessibilityViewIsModal
         >
-          <GradientFill radial colors={risky ? [[darkThemeColors.danger, 0.22], [darkThemeColors.danger, 0.04], ['#1A1428', 0]] : [['#FFFFFF', 0.10], ['#FFFFFF', 0.06], ['#1A1428', 0]]} />
-          <View style={[styles.badge, risky ? styles.badgeRisky : styles.badgeCalm]}>
-            <Icon name={risky ? 'warning' : 'sparkles'} size={22} color={risky ? darkThemeColors.textPrimary : darkThemeColors.textPrimary} />
-          </View>
+          {/* Only a risky choice gets a mark; everything else is just the words. */}
+          {risky ? (
+            <View style={styles.badge}>
+              <Icon name="warning" size={20} color={darkThemeColors.danger} />
+            </View>
+          ) : null}
           <Text style={styles.title}>{current.title}</Text>
           {current.message ? <Text style={styles.message}>{current.message}</Text> : null}
           <View style={[styles.buttons, stacked && styles.buttonsStacked]}>
@@ -136,9 +137,7 @@ export const DialogHost: React.FC = () => {
                   ]}
                   accessibilityRole="button"
                 >
-                  {finalKind === 'main' && <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />}
-                  {finalKind === 'danger' && <GradientFill colors={[darkThemeColors.danger, darkThemeColors.surfaceHover]} />}
-                  <Text style={[styles.buttonText, finalKind === 'quiet' && styles.quietText]} numberOfLines={2}>
+                  <Text style={[styles.buttonText, finalKind === 'main' && styles.mainText]} numberOfLines={2}>
                     {b.text ?? 'OK'}
                   </Text>
                 </Pressable>
@@ -152,33 +151,30 @@ export const DialogHost: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(5,2,10,0.66)', alignItems: 'center', justifyContent: 'center', padding: 28 },
+  backdrop: { flex: 1, backgroundColor: darkThemeColors.scrim, alignItems: 'center', justifyContent: 'center', padding: 28 },
   card: {
     width: '100%',
-    maxWidth: 380,
+    maxWidth: 360,
     backgroundColor: darkThemeColors.surfaceElevated,
-    borderRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 18,
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 16,
     borderWidth: 1,
-    borderColor: darkThemeColors.borderStrong,
-    overflow: 'hidden',
+    borderColor: darkThemeColors.border,
     alignItems: 'stretch',
   },
-  badge: { alignSelf: 'center', width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 14, borderWidth: 1 },
-  badgeCalm: { backgroundColor: darkThemeColors.accentMuted, borderColor: darkThemeColors.borderStrong },
-  badgeRisky: { backgroundColor: darkThemeColors.dangerBg, borderColor: darkThemeColors.borderStrong },
-  title: { color: darkThemeColors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
-  message: { color: darkThemeColors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 8, textAlign: 'center' },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 20 },
+  badge: { alignSelf: 'center', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 12, backgroundColor: darkThemeColors.dangerBg },
+  title: { color: darkThemeColors.textPrimary, fontSize: 19, fontWeight: '700', letterSpacing: -0.2, textAlign: 'center' },
+  message: { color: darkThemeColors.textSecondary, fontSize: 15, lineHeight: 21, marginTop: 6, textAlign: 'center' },
+  buttons: { flexDirection: 'row', gap: 8, marginTop: 20 },
   buttonsStacked: { flexDirection: 'column' },
-  button: { minHeight: 50, borderRadius: 16, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  button: { minHeight: 46, borderRadius: 999, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   buttonFlex: { flex: 1 },
-  main: { backgroundColor: darkThemeColors.surfaceHover },
+  main: { backgroundColor: darkThemeColors.accent },
   danger: { backgroundColor: darkThemeColors.danger },
-  quiet: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  quiet: { backgroundColor: darkThemeColors.surfaceHover },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   buttonText: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  quietText: { color: darkThemeColors.textPrimary },
+  mainText: { color: darkThemeColors.accentText },
 });

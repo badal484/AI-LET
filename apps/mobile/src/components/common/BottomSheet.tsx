@@ -67,15 +67,13 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: darkThemeColors.scrim,
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     backgroundColor: darkThemeColors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     maxHeight: '85%',
@@ -87,7 +85,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: darkThemeColors.border,
+    backgroundColor: darkThemeColors.borderStrong,
     alignSelf: 'center',
     marginBottom: spacing.md,
   },
