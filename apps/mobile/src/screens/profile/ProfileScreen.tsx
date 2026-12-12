@@ -17,6 +17,7 @@ import { AppAlert } from '../../components/common/AppDialog.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { StoreBilling } from '../../services/storeBilling.js';
 import { getCachedUpiConfig, rupees } from '../../services/razorpayCheckout.js';
+import { inIndia } from '../../utils/region.js';
 
 /**
  * Profile: who you are, your plan, and four settings — nothing else.
@@ -110,7 +111,7 @@ export const ProfileScreen: React.FC = () => {
   const hasPriorSubscription = Boolean(subscription);
   const eligibleForTrial = Boolean(upi?.eligibleForTrial) && !hasPriorSubscription;
   const monthlyPrice = rupees(upi?.premium?.monthlyMinorUnits ?? 49_900);
-  const planCtaText = eligibleForTrial ? 'Start ₹1' : `${monthlyPrice}/mo`;
+  const planCtaText = !inIndia() ? 'Go Premium' : eligibleForTrial ? 'Start ₹1' : `${monthlyPrice}/mo`;
   const trial = status === 'trialing';
   const cancelling = Boolean(subscription?.cancelAtPeriodEnd) || status === 'cancelled';
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null;
@@ -142,7 +143,7 @@ export const ProfileScreen: React.FC = () => {
       ? cancelling
         ? `Ends on ${date(subscription.currentPeriodEnd)}`
         : trial
-          ? `₹499/month from ${date(subscription.currentPeriodEnd)}`
+          ? `${inIndia() ? '₹499/month' : 'Monthly plan'} from ${date(subscription.currentPeriodEnd)}`
           : `Renews on ${date(subscription.currentPeriodEnd)}`
       : '150 messages a day'
     : '150 messages a day, and they remember you';

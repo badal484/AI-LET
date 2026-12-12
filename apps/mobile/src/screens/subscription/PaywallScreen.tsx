@@ -28,6 +28,7 @@ import { tapFeedback } from '../../utils/motion.js';
 import { thumb } from '../../utils/thumb.js';
 
 import { darkThemeColors, layout, radius, typography } from '../../theme/index.js';
+import { indiaPrice } from '../../utils/region.js';
 /**
  * Premium: ₹1 for the first day, then ₹499/month — the only plan — plus coin packs.
  * Three faces, one big price, four short benefits, and one button. Razorpay's own sheet picks UPI or card;
@@ -190,10 +191,10 @@ export const PaywallScreen: React.FC = () => {
   // If the user is not eligible for trial, trial is NEVER offered (even if Google Play catalog lists an intro offer).
   const firstIsTrial = eligibleForTrial && (viaPlay ? Boolean(playOffer?.trial) : true);
   const first = viaPlay
-    ? (playOffer?.trial?.price ?? '₹1')
+    ? (playOffer?.trial?.price ?? indiaPrice('₹1'))
     : rupees(upi?.premium.firstDayMinorUnits ?? 100);
   const monthly = viaPlay
-    ? (playOffer?.price ?? '₹499')
+    ? (playOffer?.price ?? indiaPrice('₹499'))
     : rupees(upi?.premium.monthlyMinorUnits ?? 49_900);
   const packPrice = viaPlay
     ? catalog?.pack?.price
@@ -252,17 +253,21 @@ export const PaywallScreen: React.FC = () => {
   };
 
   const resetTime = resetsAt
-    ? new Date(resetsAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    ? new Date(resetsAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     : 'midnight';
   const ctaLabel = busy
     ? 'Opening…'
     : mode === 'manage'
       ? 'Manage Premium'
       : mode === 'pack'
-        ? `Add 50 messages · ${packPrice ?? '₹49'}`
+        ? `Add 50 messages${packPrice || indiaPrice('₹49') ? ` · ${packPrice || indiaPrice('₹49')}` : ''}`
         : firstIsTrial
-          ? `Start for ${first}`
-          : `Subscribe · ${monthly}/mo`;
+          ? first
+            ? `Start for ${first}`
+            : 'Start Premium'
+          : monthly
+            ? `Subscribe · ${monthly}/mo`
+            : 'Subscribe';
   // Premium's terms are already in the price line above (and in the button's label for screen readers).
   const legal =
     mode === 'pack'

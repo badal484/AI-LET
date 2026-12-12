@@ -10,6 +10,7 @@ import { Button } from '../common/Button.js';
 import { loadUpiConfig, payWithRazorpay, rupees } from '../../services/razorpayCheckout.js';
 
 import { darkThemeColors } from '../../theme/index.js';
+import { indiaPrice } from '../../utils/region.js';
 /**
  * "Get coins": the three Google Play coin packs. Coins pay for gifts and for messages beyond the daily
  * allowance. Prices are Play's own (localized); how many coins each pack gives is our server's.
@@ -69,9 +70,9 @@ export const CoinStoreSheet: React.FC<{ visible: boolean; onClose: () => void; r
       if (alive) {
         setViaUpi(false);
         setPacks([
-          { id: 'coins_100', coins: 100, price: '₹49' },
-          { id: 'coins_330', coins: 330, price: '₹149' },
-          { id: 'coins_1000', coins: 1000, price: '₹399' },
+          { id: 'coins_100', coins: 100, price: indiaPrice('₹49') || 'Buy' },
+          { id: 'coins_330', coins: 330, price: indiaPrice('₹149') || 'Buy' },
+          { id: 'coins_1000', coins: 1000, price: indiaPrice('₹399') || 'Buy' },
         ]);
       }
     })();

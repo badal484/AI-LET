@@ -8,6 +8,7 @@ import { api } from '../../services/api/client.js';
 import { Realtime } from '../../services/realtime/RealtimeClient.js';
 import { darkThemeColors, spacing, radius } from '../../theme/index.js';
 import { LEGAL_URLS } from '../../config/appInfo.js';
+import { inIndia } from '../../utils/region.js';
 
 /**
  * Help & contact us: quick answers, a message to the team, and their replies (admin console → Support).
@@ -17,7 +18,9 @@ import { LEGAL_URLS } from '../../config/appInfo.js';
 const FAQ: Array<{ q: string; a: string }> = [
   {
     q: 'How many messages can I send?',
-    a: 'Premium gives you up to 150 messages a day with everyone; they refill at midnight. Your first day is ₹1, then ₹499 a month. Need more on a busy day? Extra messages cost 2 coins each — 100 coins (₹49) gives you 50 more.',
+    a: inIndia()
+      ? 'Premium gives you up to 150 messages a day with everyone; they refill at midnight. Your first day is ₹1, then ₹499 a month. Need more on a busy day? Extra messages cost 2 coins each — 100 coins (₹49) gives you 50 more.'
+      : 'Premium gives you up to 150 messages a day with everyone; they refill at midnight your time. Need more on a busy day? Extra messages cost 2 coins each — 100 coins gives you 50 more. Prices are shown in your currency in the app.',
   },
   {
     q: 'How do I cancel Premium?',
