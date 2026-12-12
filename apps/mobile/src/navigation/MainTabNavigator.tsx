@@ -123,10 +123,12 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigat
 };
 
 export const MainTabNavigator: React.FC = () => {
+  const reduceMotion = useReduceMotion();
   return (
     <Tab.Navigator
       tabBar={(props) => <CustomTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      // Switching tabs: a short shift towards the tab you picked, instead of a hard cut. None with reduce motion.
+      screenOptions={{ headerShown: false, animation: reduceMotion ? 'none' : 'shift' }}
       // Open on Home: a new user sees the characters (not an empty Chats), and Home's "Continue with X" card
       // takes a returning user back to their latest chat in one tap.
       initialRouteName="Home"

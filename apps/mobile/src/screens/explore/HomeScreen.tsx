@@ -14,17 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { DiscoveryApi } from '../../services/api/discoveryApi.js';
 import type { RootStackParamList } from '../../navigation/types.js';
-import {
-  Skeleton,
-  ErrorState,
-  Button,
-  Chip,
-  ChipRow,
-  CoinPill,
-  OnlineDot,
-  RoundButton,
-} from '../../components/common/index.js';
-import { chipLabelFor } from '../../utils/sectionSpy.js';
+import { Skeleton, ErrorState, Button, CoinPill, OnlineDot, RoundButton, Icon } from '../../components/common/index.js';
 import type { CharacterCatalogItem, HomeFeedSection } from '@ai-companion/types';
 import { PressableScale } from '../../components/common/PressableScale.js';
 import { BottomFade } from '../../components/common/BottomFade.js';
@@ -38,7 +28,7 @@ import { FallbackImage } from '../../components/common/FallbackImage.js';
 import { thumb, prefetchImages } from '../../utils/thumb.js';
 import { darkThemeColors as C, layout, radius, typography } from '../../theme/index.js';
 
-const GRID_GAP = 10;
+const ROW_GAP = 12;
 
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 
@@ -54,9 +44,25 @@ const dayOfYear = () => {
   return Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86_400_000);
 };
 
+/** Each category as a magazine section: a mood-led title and one line on who you'll meet there. */
+const EDITORIAL: Record<string, { title: string; sub: string }> = {
+  love: { title: 'Late-night talks', sub: 'Someone who stays up with you' },
+  astrology: { title: 'What the stars say', sub: 'Kundli, tarot and your week ahead' },
+  'learn-earn': { title: 'Learn something new', sub: 'Skills that pay — coding, English, freelancing' },
+  friendship: { title: 'Just talk', sub: 'Friends for the everyday stuff' },
+  health: { title: 'Feeling low?', sub: 'Fitness, food and a calmer mind' },
+  coaching: { title: 'Get coached', sub: 'Career, dating and confidence' },
+  wisdom: { title: 'Ask someone wiser', sub: 'Life advice without judgement' },
+  professionals: { title: 'Ask a pro', sub: 'Straight answers from people who know' },
+  neighbours: { title: 'Next door', sub: 'Familiar faces from the neighbourhood' },
+};
+
+const slugOf = (section: HomeFeedSection) => (section.id || '').replace('section_cat_', '').toLowerCase();
+
 /**
- * Home: who you already talk to (a row of faces), one big pick for today, then one category at a time in a
- * two-column grid (the chips switch it). Same feed, same order rules as before.
+ * Home as an editorial feed: who you already talk to, one big pick for today, then each category as a
+ * themed section with a horizontal row; a wide "spotlight" card breaks up the rhythm after the second one.
+ * Same feed and order rules as before (teens see Learn & Earn first; 18+ characters stay blurred).
  */
 export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -68,7 +74,6 @@ export const HomeScreen: React.FC = () => {
     void loadBilling().catch(() => undefined);
   }, [loadBilling]);
   const [coinStoreOpen, setCoinStoreOpen] = useState(false);
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const displayName = useAuthStore((s) => s.user?.profile?.displayName ?? null);
   const firstName = displayName?.trim().split(/\s+/)[0] || null;
   const recentChats = useRecentChats();
@@ -79,21 +84,21 @@ export const HomeScreen: React.FC = () => {
   });
 
   const contentWidth = Math.min(width, 720);
-  const cardWidth = Math.floor((contentWidth - layout.gutter * 2 - GRID_GAP) / 2);
-  const cardHeight = Math.round(cardWidth * 1.32);
+  // About 2.5 cards in view on a phone (the cut-off card says "scroll me"), never tiny or huge.
+  const cardWidth = Math.round(Math.max(124, Math.min(190, (contentWidth - layout.gutter) / 2.55 - ROW_GAP)));
+  const cardHeight = Math.round(cardWidth * 1.3);
 
-  // Prime the image cache with the top character photos.
   useEffect(() => {
     if (homeFeed?.sections) {
       const urls: string[] = [];
       for (const section of homeFeed.sections) {
-        for (const item of section.items ?? []) {
+        for (const item of (section.items ?? []).slice(0, 4)) {
           const it = item as { coverImageUrl?: string; avatarUrl?: string };
           if (it.coverImageUrl) urls.push(it.coverImageUrl);
-          if (it.avatarUrl) urls.push(it.avatarUrl);
+          else if (it.avatarUrl) urls.push(it.avatarUrl);
         }
       }
-      prefetchImages(urls.slice(0, 20), cardWidth);
+      prefetchImages(urls.slice(0, 24), cardWidth);
     }
   }, [homeFeed, cardWidth]);
 
@@ -116,9 +121,8 @@ export const HomeScreen: React.FC = () => {
     navigation.navigate('CategoryBrowser', { categorySlug, categoryName: categoryName || categorySlug });
   };
 
-  // Every category, in order (the chips mirror these).
-  const { sections } = useMemo(() => {
-    if (!homeFeed?.sections) return { sections: [] as HomeFeedSection[], isTeen: false };
+  const sections = useMemo(() => {
+    if (!homeFeed?.sections) return [] as HomeFeedSection[];
     const list = homeFeed.sections.filter(
       (section: HomeFeedSection) =>
         section.sectionKey !== 'CATEGORIES' && section.sectionKey !== 'CONTINUE' && (section.items?.length ?? 0) > 0,
@@ -127,46 +131,38 @@ export const HomeScreen: React.FC = () => {
     // still shown (blurred, "18+ only"), just not the first thing (owner's decision, 19 Oct 2026).
     const teen = list.some((section) => (section.items ?? []).some((item: { ageRestricted?: boolean }) => item.ageRestricted));
     const TEEN_ORDER: Record<string, number> = { 'learn-earn': 1, astrology: 2, love: 3 };
-    const ORDER: Record<string, number> = {
-      love: 1,
-      astrology: 2,
-      'learn-earn': 3,
-      friendship: 4,
-      health: 5,
-      coaching: 6,
-      wisdom: 7,
-      professionals: 8,
-      neighbours: 9,
-    };
-    const sorted = list.sort((a, b) => {
-      const slugA = (a.id || '').replace('section_cat_', '').toLowerCase();
-      const slugB = (b.id || '').replace('section_cat_', '').toLowerCase();
-      const orderA = (teen ? TEEN_ORDER[slugA] : undefined) ?? ORDER[slugA] ?? 99;
-      const orderB = (teen ? TEEN_ORDER[slugB] : undefined) ?? ORDER[slugB] ?? 99;
+    const ORDER: Record<string, number> = { love: 1, astrology: 2, 'learn-earn': 3, friendship: 4, health: 5, coaching: 6, wisdom: 7, professionals: 8, neighbours: 9 };
+    return list.sort((a, b) => {
+      const orderA = (teen ? TEEN_ORDER[slugOf(a)] : undefined) ?? ORDER[slugOf(a)] ?? 99;
+      const orderB = (teen ? TEEN_ORDER[slugOf(b)] : undefined) ?? ORDER[slugOf(b)] ?? 99;
       return orderA - orderB;
     });
-    return { sections: sorted, isTeen: teen };
   }, [homeFeed]);
 
-  const active = sections.find((s) => s.id === activeSectionId) ?? sections[0];
-
   // Today's pick: a featured character they haven't talked to yet (changes daily), never an 18+ one.
-  const pick = useMemo(() => {
+  const { pick, spotlight } = useMemo(() => {
     const talked = new Set(recentChats.map((c) => c.character.id));
     const all = sections.flatMap((s) => (s.items ?? []) as CharacterCatalogItem[]).filter((c) => !ageRestricted(c));
     const seen = new Set<string>();
     const unique = all.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
     const fresh = unique.filter((c) => !talked.has(c.id));
     const pool = fresh.filter((c) => c.isFeatured).length ? fresh.filter((c) => c.isFeatured) : fresh.length ? fresh : unique;
-    return pool.length ? pool[dayOfYear() % pool.length] : undefined;
+    const p = pool.length ? pool[dayOfYear() % pool.length] : undefined;
+    // A second face for the mid-feed spotlight: someone new, from a different category than the pick.
+    const rest = (fresh.length ? fresh : unique).filter((c) => c.id !== p?.id && c.category !== p?.category);
+    const sp = rest.length ? rest[(dayOfYear() * 7) % rest.length] : undefined;
+    return { pick: p, spotlight: sp };
   }, [sections, recentChats]);
 
   const header = (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
-        <Text style={styles.greeting}>{greetingFor(new Date().getHours())}</Text>
-        <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
-          {firstName ?? 'Loveek'}
+        <Text style={styles.greeting}>
+          {greetingFor(new Date().getHours())}
+          {firstName ? `, ${firstName}` : ''}
+        </Text>
+        <Text style={styles.wordmark} accessibilityRole="header">
+          Loveek
         </Text>
       </View>
       <RoundButton icon="search" label="Search" onPress={() => navigation.navigate('Search')} />
@@ -179,15 +175,12 @@ export const HomeScreen: React.FC = () => {
       <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
         {header}
         <View style={styles.skeletonWrap}>
-          <Skeleton height={300} borderRadius={radius.xxl} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {[72, 96, 120, 84].map((w) => (
-              <Skeleton key={w} width={w} height={36} borderRadius={18} />
+          <Skeleton height={Math.min(contentWidth * 1.05, 460)} borderRadius={radius.xxl} />
+          <Skeleton width={180} height={22} borderRadius={6} />
+          <View style={{ flexDirection: 'row', gap: ROW_GAP }}>
+            {[0, 1, 2].map((k) => (
+              <Skeleton key={k} width={cardWidth} height={cardHeight} borderRadius={radius.xl} />
             ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: GRID_GAP }}>
-            <Skeleton width={cardWidth} height={cardHeight} borderRadius={radius.xl} />
-            <Skeleton width={cardWidth} height={cardHeight} borderRadius={radius.xl} />
           </View>
         </View>
       </View>
@@ -202,8 +195,82 @@ export const HomeScreen: React.FC = () => {
     );
   }
 
-  const items: CharacterCatalogItem[] = (active?.items ?? []) as CharacterCatalogItem[];
-  const activeSlug = (active?.id || '').replace('section_cat_', '');
+  const heroHeight = Math.round(Math.min(contentWidth * 1.08, 480));
+
+  const sectionView = (section: HomeFeedSection, index: number) => {
+    const slug = slugOf(section);
+    const ed = EDITORIAL[slug];
+    const title = ed?.title ?? cleanTitle(section.title || 'For you');
+    const items = ((section.items ?? []) as CharacterCatalogItem[]).slice(0, 10);
+    return (
+      <View key={section.id} style={styles.section}>
+        <PressableScale
+          style={styles.sectionHead}
+          scaleTo={0.99}
+          onPress={() => handleOpenCategory(slug, section.title)}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}. See all`}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionKicker}>{cleanTitle(section.title || '')}</Text>
+            <Text style={styles.sectionTitle} numberOfLines={1}>
+              {title}
+            </Text>
+            {ed?.sub ? (
+              <Text style={styles.sectionSub} numberOfLines={1}>
+                {ed.sub}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.seeAll}>
+            <Icon name="chevron-right" size={18} color={C.textPrimary} />
+          </View>
+        </PressableScale>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.row}
+          decelerationRate="fast"
+          snapToInterval={cardWidth + ROW_GAP}
+          snapToAlignment="start"
+        >
+          {items.map((char, i) => {
+            const locked = ageRestricted(char);
+            return (
+              <FadeIn key={char.id} index={Math.min(i + index, 6)}>
+                <PressableScale
+                  style={{ width: cardWidth }}
+                  onPress={() => openIfAllowed(char, handleOpenCharacter)}
+                  accessibilityRole="button"
+                  accessibilityLabel={locked ? `${char.name}, 18+ only` : `Open ${char.name}`}
+                >
+                  <View style={[styles.card, { height: cardHeight }]}>
+                    <FallbackImage
+                      uris={[thumb(char.coverImageUrl, cardWidth), thumb(char.avatarUrl, cardWidth)]}
+                      name={char.name}
+                      style={styles.cardImage}
+                      fadeDuration={150}
+                      blurRadius={locked ? AGE_BLUR_RADIUS : 0}
+                    />
+                    {locked && <AgeRestrictedBadge />}
+                  </View>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.cardName} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                      {char.name}
+                    </Text>
+                    <OnlineDot size={6} />
+                  </View>
+                  <Text style={styles.cardTags} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                    {getCharacterHashtags(char).join(' · ')}
+                  </Text>
+                </PressableScale>
+              </FadeIn>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
@@ -212,23 +279,19 @@ export const HomeScreen: React.FC = () => {
         style={styles.scrollView}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + layout.tabBarClearance }]}
         showsVerticalScrollIndicator={false}
-        stickyHeaderIndices={[3]}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={C.textPrimary} />}
       >
         {header}
-        <View>
-          <RecentChatsRow chats={recentChats} />
-        </View>
+        <RecentChatsRow chats={recentChats} />
 
-        {/* Today's pick: one big card you can chat from right away. */}
         {pick ? (
           <FadeIn index={0}>
             <PressableScale
-              style={[styles.pick, { height: Math.min(contentWidth * 0.95, 400) }]}
+              style={[styles.hero, { height: heroHeight }]}
               scaleTo={0.985}
               onPress={() => handleOpenCharacter(pick)}
               accessibilityRole="button"
-              accessibilityLabel={`Picked for you: ${pick.name}. Open profile`}
+              accessibilityLabel={`Today's pick: ${pick.name}. Open profile`}
             >
               <FallbackImage
                 uris={[thumb(pick.coverImageUrl, Math.round(contentWidth)), thumb(pick.avatarUrl, Math.round(contentWidth))]}
@@ -236,108 +299,64 @@ export const HomeScreen: React.FC = () => {
                 style={StyleSheet.absoluteFill}
                 fadeDuration={150}
               />
-              <BottomFade height={260} />
-              <View style={styles.pickBody}>
-                <Text style={styles.pickKicker}>Picked for you</Text>
-                <View style={styles.pickNameRow}>
-                  <Text style={styles.pickName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              <BottomFade height={heroHeight * 0.62} />
+              <View style={styles.heroTop}>
+                <Text style={styles.heroIssue}>TODAY'S PICK</Text>
+              </View>
+              <View style={styles.heroBody}>
+                <View style={styles.heroNameRow}>
+                  <Text style={styles.heroName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {pick.name}
                   </Text>
-                  <OnlineDot size={9} />
+                  <OnlineDot size={10} />
                 </View>
                 {pick.tagline ? (
-                  <Text style={styles.pickTagline} numberOfLines={2}>
+                  <Text style={styles.heroTagline} numberOfLines={2}>
                     {pick.tagline}
                   </Text>
                 ) : null}
-                <View style={styles.pickActions}>
-                  <Button label="Say hi" size="sm" onPress={() => handleSayHi(pick)} style={styles.pickBtn} />
-                  <Button label="Profile" size="sm" variant="secondary" onPress={() => handleOpenCharacter(pick)} style={styles.pickBtnGhost} />
+                <View style={styles.heroActions}>
+                  <Button label="Say hi" size="sm" onPress={() => handleSayHi(pick)} style={styles.heroBtn} />
+                  <Button label="Profile" size="sm" variant="secondary" onPress={() => handleOpenCharacter(pick)} style={styles.heroBtnGhost} />
                 </View>
               </View>
             </PressableScale>
           </FadeIn>
-        ) : (
-          <View />
-        )}
-
-        {/* Categories: stays pinned while you scroll the grid. */}
-        <View style={styles.chipBar}>
-          <ChipRow>
-            {sections.map((section) => (
-              <Chip
-                key={section.id}
-                label={chipLabelFor(section)}
-                selected={section.id === active?.id}
-                onPress={() => setActiveSectionId(section.id)}
-              />
-            ))}
-          </ChipRow>
-        </View>
-
-        {active ? (
-          <View style={styles.sectionHead}>
-            <Text style={styles.sectionTitle} numberOfLines={1}>
-              {cleanTitle(active.title || 'For you')}
-            </Text>
-            <Text
-              style={styles.seeAll}
-              onPress={() => handleOpenCategory(activeSlug, active.title)}
-              accessibilityRole="link"
-            >
-              See all
-            </Text>
-          </View>
         ) : null}
 
-        <View style={styles.grid}>
-          {items.map((char, i) => {
-            const hashtags = getCharacterHashtags(char);
-            const locked = ageRestricted(char);
-            return (
-              <FadeIn key={`${active?.id}-${char.id}`} index={Math.min(i, 6)}>
-                <PressableScale
-                  style={[styles.card, { width: cardWidth, height: cardHeight }]}
-                  onPress={() => openIfAllowed(char, handleOpenCharacter)}
-                  accessibilityRole="button"
-                  accessibilityLabel={locked ? `${char.name}, 18+ only` : `Open ${char.name}`}
-                >
-                  <FallbackImage
-                    uris={[thumb(char.coverImageUrl, cardWidth), thumb(char.avatarUrl, cardWidth)]}
-                    name={char.name}
-                    style={styles.cardImage}
-                    fadeDuration={150}
-                    blurRadius={locked ? AGE_BLUR_RADIUS : 0}
-                  />
-                  {locked && <AgeRestrictedBadge />}
-                  <BottomFade height={cardHeight * 0.55} />
-                  <View style={styles.cardBottom}>
-                    <View style={styles.nameRow}>
-                      <Text style={styles.cardName} numberOfLines={1} maxFontSizeMultiplier={1.1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                        {char.name}
-                      </Text>
-                      <OnlineDot size={6} />
-                    </View>
-                    <Text style={styles.cardTags} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-                      {hashtags.join(' · ')}
+        {sections.map((section, i) => (
+          <React.Fragment key={section.id}>
+            {sectionView(section, i)}
+            {i === 1 && spotlight ? (
+              <PressableScale
+                style={styles.spotlight}
+                scaleTo={0.985}
+                onPress={() => handleOpenCharacter(spotlight)}
+                accessibilityRole="button"
+                accessibilityLabel={`Spotlight: ${spotlight.name}. Open profile`}
+              >
+                <FallbackImage
+                  uris={[thumb(spotlight.avatarUrl, 120), thumb(spotlight.coverImageUrl, 120)]}
+                  name={spotlight.name}
+                  style={styles.spotlightImage}
+                  fadeDuration={150}
+                />
+                <View style={styles.spotlightBody}>
+                  <Text style={styles.sectionKicker}>Spotlight</Text>
+                  <Text style={styles.spotlightName} numberOfLines={1}>
+                    {spotlight.name}
+                  </Text>
+                  {spotlight.tagline ? (
+                    <Text style={styles.spotlightTagline} numberOfLines={2}>
+                      {spotlight.tagline}
                     </Text>
-                  </View>
-                </PressableScale>
-              </FadeIn>
-            );
-          })}
-        </View>
-
-        {active && items.length >= 4 ? (
-          <View style={styles.more}>
-            <Button
-              label={`See all in ${chipLabelFor(active)}`}
-              variant="secondary"
-              onPress={() => handleOpenCategory(activeSlug, active.title)}
-              fullWidth
-            />
-          </View>
-        ) : null}
+                  ) : null}
+                </View>
+                <Button label="Say hi" size="sm" onPress={() => handleSayHi(spotlight)} />
+              </PressableScale>
+            ) : null}
+          </React.Fragment>
+        ))}
 
         {sections.length === 0 && !isLoading && (
           <View style={styles.emptyContainer}>
@@ -434,63 +453,68 @@ const styles = StyleSheet.create({
   scrollView: { flex: 1 },
   scrollContent: { maxWidth: 720, width: '100%', alignSelf: 'center' },
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: layout.gutter,
-    paddingTop: 6,
-    paddingBottom: 14,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: layout.gutter, paddingTop: 6, paddingBottom: 12 },
   greeting: { ...typography.footnote, color: C.textSecondary },
-  name: { ...typography.title, fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.textPrimary },
+  wordmark: { fontSize: 28, lineHeight: 34, fontWeight: '900', letterSpacing: -1, color: C.textPrimary },
 
   skeletonWrap: { paddingHorizontal: layout.gutter, gap: 16, marginTop: 8 },
 
-  pick: {
-    marginHorizontal: layout.gutter,
-    marginTop: 14,
-    borderRadius: radius.xxl,
+  hero: { marginHorizontal: layout.gutter, marginTop: 14, borderRadius: radius.xxl, overflow: 'hidden', backgroundColor: C.surfaceElevated },
+  heroTop: { position: 'absolute', top: 16, left: 18 },
+  heroIssue: {
+    ...typography.caption,
+    color: C.textPrimary,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
     overflow: 'hidden',
-    backgroundColor: C.surfaceElevated,
   },
-  pickBody: { position: 'absolute', left: 18, right: 18, bottom: 18 },
-  pickKicker: { ...typography.caption, color: C.textSecondary },
-  pickNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  pickName: { ...typography.display, fontSize: 28, lineHeight: 34, color: C.textPrimary, flexShrink: 1 },
-  pickTagline: { ...typography.footnote, fontSize: 14, color: C.textSecondary, marginTop: 4 },
-  pickActions: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  pickBtn: { paddingHorizontal: 22 },
-  pickBtnGhost: { backgroundColor: 'rgba(0,0,0,0.35)', borderColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 18 },
+  heroBody: { position: 'absolute', left: 20, right: 20, bottom: 20 },
+  heroNameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  heroName: { ...typography.display, fontSize: 40, lineHeight: 46, letterSpacing: -1.2, color: C.textPrimary, flexShrink: 1 },
+  heroTagline: { fontSize: 15, lineHeight: 21, color: C.textSecondary, marginTop: 6 },
+  heroActions: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  heroBtn: { paddingHorizontal: 24 },
+  heroBtnGhost: { backgroundColor: 'rgba(0,0,0,0.35)', borderColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 18 },
 
-  chipBar: { backgroundColor: C.background, paddingTop: 18, paddingBottom: 10 },
-  sectionHead: {
-    flexDirection: 'row',
+  section: { marginTop: 30 },
+  sectionHead: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: layout.gutter, paddingBottom: 12, gap: 12 },
+  sectionKicker: { ...typography.caption, color: C.textMuted, marginBottom: 3 },
+  sectionTitle: { fontSize: 22, lineHeight: 27, fontWeight: '800', letterSpacing: -0.5, color: C.textPrimary },
+  sectionSub: { fontSize: 13.5, lineHeight: 18, color: C.textSecondary, marginTop: 2 },
+  seeAll: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: C.border,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: layout.gutter,
-    paddingTop: 4,
-    paddingBottom: 12,
+    justifyContent: 'center',
   },
-  sectionTitle: { ...typography.headline, fontSize: 19, lineHeight: 24, fontWeight: '700', color: C.textPrimary, flexShrink: 1 },
-  seeAll: { fontSize: 14, fontWeight: '600', color: C.textSecondary, paddingVertical: 4, paddingLeft: 12 },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, paddingHorizontal: layout.gutter },
+  row: { paddingHorizontal: layout.gutter, gap: ROW_GAP },
   card: { borderRadius: radius.xl, overflow: 'hidden', backgroundColor: C.surfaceElevated },
   cardImage: { width: '100%', height: '100%' },
-  cardBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingBottom: 12 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cardName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: C.textPrimary,
-    flexShrink: 1,
-    textShadowColor: 'rgba(0,0,0,0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
+  cardName: { fontSize: 15, fontWeight: '700', color: C.textPrimary, flexShrink: 1 },
+  cardTags: { fontSize: 12, color: C.textSecondary, marginTop: 2 },
+
+  spotlight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: layout.gutter,
+    marginTop: 30,
+    padding: 14,
+    borderRadius: radius.xl,
+    backgroundColor: C.surfaceElevated,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: C.border,
   },
-  cardTags: { fontSize: 11.5, color: C.textSecondary, marginTop: 3 },
-  more: { paddingHorizontal: layout.gutter, marginTop: 18 },
+  spotlightImage: { width: 64, height: 64, borderRadius: 32 },
+  spotlightBody: { flex: 1 },
+  spotlightName: { fontSize: 17, fontWeight: '800', color: C.textPrimary },
+  spotlightTagline: { fontSize: 13, lineHeight: 18, color: C.textSecondary, marginTop: 2 },
 
   emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, paddingHorizontal: 20 },
   emptyTitle: { ...typography.headline, color: C.textPrimary, marginBottom: 6 },

@@ -1,3 +1,4 @@
+import { useReduceMotion } from '../utils/motion.js';
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MainTabNavigator } from './MainTabNavigator.js';
@@ -26,12 +27,15 @@ import { darkThemeColors } from '../theme/index.js';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const RootNavigator: React.FC = () => {
+  const reduceMotion = useReduceMotion();
   return (
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
-        // Native Android/iOS transitions (smooth, swipe back), same as system apps.
-        animation: 'ios_from_right',
+        // Pages slide in from the right with swipe back (native). Sheets (Premium, coins) rise from the bottom;
+        // Search fades in over where you were. Everything is instant with "reduce motion".
+        animation: reduceMotion ? 'none' : 'ios_from_right',
+        gestureEnabled: true,
         contentStyle: { backgroundColor: darkThemeColors.background },
       }}
       initialRouteName="MainTabs"
@@ -42,11 +46,11 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="CreatorProfile" component={CreatorProfileScreen} />
       <Stack.Screen name="CategoryBrowser" component={CategoryBrowserScreen} />
       <Stack.Screen name="CollectionDetail" component={CollectionDetailScreen} />
-      <Stack.Screen name="Search" component={SearchScreen} />
+      <Stack.Screen name="Search" component={SearchScreen} options={reduceMotion ? undefined : { animation: 'fade' }} />
       <Stack.Screen name="Chat" component={ChatScreen} />
-      <Stack.Screen name="Paywall" component={PaywallScreen} options={{ animation: 'slide_from_bottom' }} />
+      <Stack.Screen name="Paywall" component={PaywallScreen} options={reduceMotion ? undefined : { animation: 'slide_from_bottom' }} />
       <Stack.Screen name="SubscriptionManagement" component={SubscriptionManagementScreen} />
-      <Stack.Screen name="CreditWallet" component={CreditWalletScreen} />
+      <Stack.Screen name="CreditWallet" component={CreditWalletScreen} options={reduceMotion ? undefined : { animation: 'slide_from_bottom' }} />
       <Stack.Screen name="PreferencesSettings" component={PreferencesSettingsScreen} />
       <Stack.Screen name="MemorySettings" component={MemorySettingsScreen} />
       <Stack.Screen name="PersonalizationSettings" component={PersonalizationSettingsScreen} />
