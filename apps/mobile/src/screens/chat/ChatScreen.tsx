@@ -38,7 +38,7 @@ import {
   Icon,
 } from '../../components/common/index.js';
 import { MessageFeedbackModal } from '../../components/chat/MessageFeedbackModal.js';
-import { spacing, radius } from '../../theme/index.js';
+import { spacing } from '../../theme/index.js';
 import type { ChatMessageItem, ConversationDetail } from '@ai-companion/types';
 import { isDateDivider, withDateDividers, type DateDivider } from '../../utils/chatDates.js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -53,9 +53,11 @@ import { ComposerActionButton } from '../../components/chat/ComposerActionButton
 import { GiftBurst } from '../../components/chat/GiftBurst.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { GiftsApi, type GiftItem } from '../../services/api/giftsApi.js';
+import { ProgressBar } from '../../components/common/Kit.js';
 import { ChatBackdrop } from '../../components/chat/ChatBackdrop.js';
 import { GradientFill } from '../../components/common/GradientFill.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /** The "…" typing bubble's timestamp: fixed, so it doesn't count as a new message every render. */
 const TYPING_AT = new Date(0).toISOString();
 
@@ -1013,7 +1015,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
         <Text style={styles.emptyBio}>{characterTagline}</Text>
 
         <View style={styles.startersContainer}>
-          <Text style={styles.startersHeader}>Suggested Starters</Text>
+          <Text style={styles.startersHeader}>Start with</Text>
           {starters.map((starter, i) => (
             <TouchableOpacity
               key={i}
@@ -1075,7 +1077,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             activeOpacity={0.7}
           >
-            <Icon name="arrow-left" size={22} color="#FFFFFF" />
+            <Icon name="chevron-left" size={24} color={darkThemeColors.textPrimary} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -1098,7 +1100,15 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               <Text style={styles.headerName} numberOfLines={1}>
                 {characterName}
               </Text>
-              <Text style={styles.headerStatus}>{isTyping || liveTyping ? 'typing…' : 'online'}</Text>
+              {isTyping || liveTyping ? (
+                <Text style={styles.headerStatus}>typing…</Text>
+              ) : (
+                // Where the two of you are: the stage and how far along it you are.
+                <View style={styles.levelRow} accessibilityLabel={`${stageInfo.label}, ${intimacyPercent}%`}>
+                  <Text style={styles.levelText} numberOfLines={1}>{stageInfo.label}</Text>
+                  <ProgressBar value={intimacyPercent / 100} height={4} style={styles.levelBar} />
+                </View>
+              )}
             </View>
           </TouchableOpacity>
 
@@ -1110,7 +1120,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               activeOpacity={0.7}
               accessibilityLabel="More options"
             >
-              <Icon name="more-vertical" size={19} color="#FFFFFF" />
+              <Icon name="more-vertical" size={19} color={darkThemeColors.textPrimary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1173,7 +1183,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               ListFooterComponent={
                 <>
                   {isFetchingNextPage ? (
-                    <ActivityIndicator size="small" color="#A78BFA" style={{ marginVertical: 12 }} />
+                    <ActivityIndicator size="small" color={darkThemeColors.textPrimary} style={{ marginVertical: 12 }} />
                   ) : null}
                 </>
               }
@@ -1189,7 +1199,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
             onPress={() => flatListRef.current?.scrollToOffset({ offset: 0, animated: true })}
             activeOpacity={0.8}
           >
-            <Icon name="chevron-down-double" size={16} color="#FFFFFF" />
+            <Icon name="chevron-down-double" size={16} color={darkThemeColors.textPrimary} />
           </TouchableOpacity>
         )}
 
@@ -1207,7 +1217,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
             onPress={retryPendingReply}
             accessibilityRole={replyNotice.kind === 'failed' ? 'button' : 'text'}
           >
-            {replyNotice.kind === 'delayed' ? <ActivityIndicator size="small" color="#C4B5FD" /> : null}
+            {replyNotice.kind === 'delayed' ? <ActivityIndicator size="small" color={darkThemeColors.textPrimary} /> : null}
             <Text style={styles.replyNoticeText}>{replyNotice.text}</Text>
           </TouchableOpacity>
         )}
@@ -1255,12 +1265,12 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               <TextInput
                 style={styles.textInput}
                 placeholder={`Message ${companionFirstName}...`}
-                placeholderTextColor="#8E85A8"
+                placeholderTextColor={darkThemeColors.textSecondary}
                 value={inputText}
                 onChangeText={setInputText}
                 multiline
                 maxLength={8000}
-                selectionColor="#A78BFA"
+                selectionColor={darkThemeColors.textPrimary}
               />
             </View>
 
@@ -1286,12 +1296,12 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
           >
             <TouchableOpacity activeOpacity={1} onPress={() => undefined} style={styles.giftSheetContent}>
               <View style={styles.giftGlow} pointerEvents="none">
-                <GradientFill radial colors={[['#EC4899', 0.3], ['#8B5CF6', 0.12], ['#140E24', 0]]} />
+                <GradientFill radial colors={[['#FFFFFF', 0.10], ['#FFFFFF', 0.10], ['#140E24', 0]]} />
               </View>
               <View style={styles.sheetHandle} />
               <View style={styles.giftHeader}>
                 <View style={styles.giftAvatarRing}>
-                  <GradientFill colors={['#EC4899', '#8B5CF6']} />
+                  <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />
                   <Avatar uri={characterAvatarUrl} name={characterName} size="md" />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1327,7 +1337,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                       accessibilityRole="button"
                       accessibilityLabel={`${gift.name}, ${gift.coins} coins${short ? ', not enough coins' : ''}`}
                     >
-                      {top && <GradientFill colors={[['#8B5CF6', 0.55], ['#EC4899', 0.45]]} vertical />}
+                      {top && <GradientFill colors={[['#FFFFFF', 0.10], ['#FFFFFF', 0.10]]} vertical />}
                       {top && (
                         <View style={styles.topGiftRibbon}>
                           <Text style={styles.topGiftRibbonText}>SPECIAL</Text>
@@ -1389,7 +1399,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.menuItem} onPress={handleStartFresh}>
-                <Text style={[styles.menuItemText, { color: '#F87171' }]}>Start fresh with {characterName}</Text>
+                <Text style={[styles.menuItemText, { color: darkThemeColors.danger }]}>Start fresh with {characterName}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1399,7 +1409,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                   setTimeout(() => setIsReportModalVisible(true), 150);
                 }}
               >
-                <Text style={[styles.menuItemText, { color: '#FBBF24' }]}>
+                <Text style={[styles.menuItemText, { color: darkThemeColors.gold }]}>
                   Report Character Behavior
                 </Text>
               </TouchableOpacity>
@@ -1408,7 +1418,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                 style={[styles.menuItem, { borderBottomWidth: 0 }]}
                 onPress={() => setIsMenuVisible(false)}
               >
-                <Text style={[styles.menuItemText, { color: '#9CA3AF' }]}>Close</Text>
+                <Text style={[styles.menuItemText, { color: darkThemeColors.textSecondary }]}>Close</Text>
               </TouchableOpacity>
             </View>
           </TouchableOpacity>
@@ -1447,7 +1457,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                     <Text
                       style={[
                         styles.simpleRowText,
-                        chatConfirmModal === 'start_fresh' ? { color: '#C084FC' } : { color: '#F87171' },
+                        chatConfirmModal === 'start_fresh' ? { color: darkThemeColors.textPrimary } : { color: darkThemeColors.danger },
                       ]}
                     >
                       {chatConfirmModal === 'start_fresh' ? 'Start Fresh' : 'Clear Chat'}
@@ -1522,7 +1532,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                         styles.bondMiniBarFill,
                         {
                           width: `${Math.min(100, Math.max(0, relationshipData?.familiarity || 0))}%`,
-                          backgroundColor: '#818CF8',
+                          backgroundColor: darkThemeColors.surfaceHover,
                         },
                       ]}
                     />
@@ -1538,7 +1548,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                         styles.bondMiniBarFill,
                         {
                           width: `${Math.min(100, Math.max(0, relationshipData?.trust || 20))}%`,
-                          backgroundColor: '#34D399',
+                          backgroundColor: darkThemeColors.online,
                         },
                       ]}
                     />
@@ -1554,7 +1564,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                         styles.bondMiniBarFill,
                         {
                           width: `${Math.min(100, Math.max(0, relationshipData?.comfort || 20))}%`,
-                          backgroundColor: '#38BDF8',
+                          backgroundColor: darkThemeColors.surfaceHover,
                         },
                       ]}
                     />
@@ -1570,7 +1580,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                         styles.bondMiniBarFill,
                         {
                           width: `${Math.min(100, Math.max(0, relationshipData?.affection || 10))}%`,
-                          backgroundColor: '#F472B6',
+                          backgroundColor: darkThemeColors.surfaceHover,
                         },
                       ]}
                     />
@@ -1586,7 +1596,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
                         styles.bondMiniBarFill,
                         {
                           width: `${Math.min(100, Math.max(0, relationshipData?.engagement || 50))}%`,
-                          backgroundColor: '#FBBF24',
+                          backgroundColor: darkThemeColors.gold,
                         },
                       ]}
                     />
@@ -1664,7 +1674,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({ route, navigation }) => 
               <TextInput
                 style={styles.reportInput}
                 placeholder="Optional details for moderation team..."
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={darkThemeColors.textMuted}
                 value={reportNotes}
                 onChangeText={setReportNotes}
                 multiline
@@ -1717,9 +1727,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 16,
-    backgroundColor: 'rgba(76, 29, 149, 0.55)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
-  replyNoticeText: { color: '#E9D5FF', fontSize: 13 },
+  replyNoticeText: { color: darkThemeColors.textPrimary, fontSize: 13 },
   historyErrorContainer: {
     flex: 1,
     alignItems: 'center',
@@ -1727,28 +1737,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     gap: 8,
   },
-  historyErrorTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  historyErrorText: { color: '#A1A1AA', fontSize: 14, textAlign: 'center' },
+  historyErrorTitle: { color: darkThemeColors.textPrimary, fontSize: 17, fontWeight: '700' },
+  historyErrorText: { color: darkThemeColors.textSecondary, fontSize: 14, textAlign: 'center' },
   historyErrorButton: {
     marginTop: 12,
     paddingHorizontal: 28,
     paddingVertical: 12,
     borderRadius: 24,
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.accent,
   },
-  historyErrorButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  historyErrorButtonText: { color: darkThemeColors.accentText, fontSize: 15, fontWeight: '600' },
   emptyScrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   backgroundImage: {
     flex: 1,
-    backgroundColor: '#07050E',
+    backgroundColor: darkThemeColors.background,
   },
   backgroundScrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(7, 5, 14, 0.72)',
+    backgroundColor: darkThemeColors.scrim,
   },
   screenWrapper: {
     flex: 1,
-    backgroundColor: '#07050E',
+    backgroundColor: darkThemeColors.background,
   },
   container: {
     flex: 1,
@@ -1758,9 +1768,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingBottom: 10,
-    backgroundColor: '#090710',
+    backgroundColor: darkThemeColors.background,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: darkThemeColors.borderSubtle,
   },
   backButton: {
     padding: 8,
@@ -1782,7 +1792,7 @@ const styles = StyleSheet.create({
   headerName: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     letterSpacing: -0.2,
   },
   statusRow: {
@@ -1791,15 +1801,18 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 1,
   },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
+  levelText: { fontSize: 11.5, color: darkThemeColors.textSecondary, fontWeight: '600' },
+  levelBar: { width: 64 },
   headerStatus: {
     fontSize: 12,
-    color: '#10B981',
+    color: darkThemeColors.online,
     fontWeight: '500',
   },
   relationshipBadge: {
-    backgroundColor: 'rgba(168, 85, 247, 0.2)',
+    backgroundColor: darkThemeColors.accentMuted,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.35)',
+    borderColor: darkThemeColors.borderStrong,
     borderRadius: 999,
     paddingHorizontal: 7,
     paddingVertical: 1.5,
@@ -1807,7 +1820,7 @@ const styles = StyleSheet.create({
   relationshipBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#E9D5FF',
+    color: darkThemeColors.textPrimary,
     letterSpacing: 0.2,
   },
   headerRightActions: {
@@ -1819,9 +1832,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#1E1632',
+    backgroundColor: darkThemeColors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: darkThemeColors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1829,7 +1842,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#1C152B',
+    backgroundColor: darkThemeColors.surface,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
@@ -1842,9 +1855,9 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#10B981',
+    backgroundColor: darkThemeColors.online,
     borderWidth: 2,
-    borderColor: '#090710',
+    borderColor: darkThemeColors.background,
   },
   messageArea: {
     flex: 1,
@@ -1862,7 +1875,7 @@ const styles = StyleSheet.create({
   replyBarAccent: {
     width: 4,
     alignSelf: 'stretch',
-    backgroundColor: '#A78BFA',
+    backgroundColor: darkThemeColors.accent,
   },
   replyBarBody: {
     flex: 1,
@@ -1872,7 +1885,7 @@ const styles = StyleSheet.create({
   replyBarName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#E9D5FF',
+    color: darkThemeColors.textPrimary,
   },
   replyBarText: {
     fontSize: 13,
@@ -1910,7 +1923,7 @@ const styles = StyleSheet.create({
     marginVertical: 14,
   },
   todayPill: {
-    backgroundColor: 'rgba(30, 23, 46, 0.85)',
+    backgroundColor: darkThemeColors.surface,
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: 14,
@@ -1919,7 +1932,7 @@ const styles = StyleSheet.create({
   },
   todayPillText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
@@ -1945,13 +1958,13 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     marginBottom: 4,
     letterSpacing: -0.2,
   },
   emptyBio: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     textAlign: 'center',
     lineHeight: 19,
     marginBottom: spacing.lg,
@@ -1964,18 +1977,18 @@ const styles = StyleSheet.create({
   startersHeader: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: darkThemeColors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     marginBottom: spacing.sm,
   },
   starterPill: {
-    backgroundColor: 'rgba(28, 22, 43, 0.85)',
-    borderColor: 'rgba(168, 85, 247, 0.2)',
+    backgroundColor: darkThemeColors.surface,
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1,
     paddingVertical: 11,
     paddingHorizontal: 18,
-    borderRadius: radius.xl,
+    borderRadius: 22,
     marginVertical: 4,
     width: '100%',
     maxWidth: 320,
@@ -1987,7 +2000,7 @@ const styles = StyleSheet.create({
   },
   starterText: {
     fontSize: 13,
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
     textAlign: 'center',
     fontWeight: '500',
   },
@@ -1998,12 +2011,12 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E1730',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.4)',
+    borderColor: darkThemeColors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#A855F7',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
@@ -2014,9 +2027,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 10,
-    backgroundColor: '#07050C',
+    backgroundColor: darkThemeColors.background,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    borderTopColor: darkThemeColors.borderSubtle,
   },
   inputRow: {
     flexDirection: 'row',
@@ -2027,11 +2040,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 50,
-    backgroundColor: '#1C152B',
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    height: 48,
+    backgroundColor: darkThemeColors.surface,
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1,
-    borderRadius: 25,
+    borderRadius: 24,
     paddingHorizontal: 12,
   },
   pillLeadingBtn: {
@@ -2044,7 +2057,7 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 15,
     paddingVertical: 8,
     paddingHorizontal: 8,
@@ -2058,20 +2071,20 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.surfaceHover,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.5,
     shadowRadius: 6,
     elevation: 5,
   },
   giftCircleButton: {
-    backgroundColor: '#371D5E',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderWidth: 1,
-    borderColor: 'rgba(192, 132, 252, 0.3)',
-    shadowColor: '#7C3AED',
+    borderColor: darkThemeColors.borderStrong,
+    shadowColor: '#000000',
   },
   giftActionEmoji: {
     fontSize: 20,
@@ -2082,14 +2095,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   giftSheetContent: {
-    backgroundColor: '#140E24',
+    backgroundColor: darkThemeColors.surface,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
     paddingHorizontal: 18,
     paddingTop: 12,
     paddingBottom: 30,
     borderWidth: 1,
-    borderColor: 'rgba(196,181,253,0.16)',
+    borderColor: darkThemeColors.border,
     overflow: 'hidden',
   },
   giftGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 200 },
@@ -2103,8 +2116,8 @@ const styles = StyleSheet.create({
   },
   giftHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
   giftAvatarRing: { width: 52, height: 52, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  giftSheetTitle: { fontSize: 20, fontWeight: '900', color: '#FFFFFF', letterSpacing: -0.2 },
-  giftSheetHint: { fontSize: 13.5, color: '#D8B4FE', marginTop: 2, fontWeight: '600' },
+  giftSheetTitle: { fontSize: 20, fontWeight: '900', color: darkThemeColors.textPrimary, letterSpacing: -0.2 },
+  giftSheetHint: { fontSize: 13.5, color: darkThemeColors.textPrimary, marginTop: 2, fontWeight: '600' },
   walletPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2113,16 +2126,16 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     height: 36,
     borderRadius: 999,
-    backgroundColor: 'rgba(251, 191, 36, 0.16)',
+    backgroundColor: darkThemeColors.goldBg,
     borderWidth: 1.2,
-    borderColor: 'rgba(251, 191, 36, 0.4)',
+    borderColor: darkThemeColors.goldBg,
   },
-  walletText: { color: '#FCD34D', fontSize: 14.5, fontWeight: '900' },
+  walletText: { color: darkThemeColors.gold, fontSize: 14.5, fontWeight: '900' },
   walletPlus: {
-    color: '#130E24',
+    color: darkThemeColors.accentText,
     fontSize: 16,
     fontWeight: '900',
-    backgroundColor: '#FCD34D',
+    backgroundColor: darkThemeColors.gold,
     width: 24,
     height: 24,
     borderRadius: 12,
@@ -2133,31 +2146,31 @@ const styles = StyleSheet.create({
   giftGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   giftItem: {
     width: '31.8%',
-    backgroundColor: '#1E1533',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 22,
     paddingTop: 16,
     paddingBottom: 14,
     alignItems: 'center',
     borderWidth: 1.2,
-    borderColor: 'rgba(167, 139, 250, 0.2)',
+    borderColor: darkThemeColors.borderStrong,
     overflow: 'hidden',
   },
   giftItemTop: {
-    borderColor: '#EC4899',
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1.8,
-    backgroundColor: '#27133D',
+    backgroundColor: darkThemeColors.surfaceElevated,
   },
   topGiftRibbon: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(236, 72, 153, 0.4)',
+    backgroundColor: darkThemeColors.accentMuted,
     paddingVertical: 2,
     alignItems: 'center',
   },
   topGiftRibbonText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 9.5,
     fontWeight: '900',
     letterSpacing: 0.5,
@@ -2176,38 +2189,38 @@ const styles = StyleSheet.create({
   },
   giftIconHaloTop: {
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderColor: 'rgba(236, 72, 153, 0.4)',
+    borderColor: darkThemeColors.borderStrong,
   },
   giftIcon: { fontSize: 34 },
-  giftName: { fontSize: 13, fontWeight: '800', color: '#FFFFFF', marginBottom: 8, textAlign: 'center' },
-  giftFree: { fontSize: 12, fontWeight: '900', color: '#6EE7B7' },
+  giftName: { fontSize: 13, fontWeight: '800', color: darkThemeColors.textPrimary, marginBottom: 8, textAlign: 'center' },
+  giftFree: { fontSize: 12, fontWeight: '900', color: darkThemeColors.success },
   coinBadge: {
-    backgroundColor: 'rgba(251, 191, 36, 0.16)',
+    backgroundColor: darkThemeColors.goldBg,
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.4)',
+    borderColor: darkThemeColors.goldBg,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   coinBadgeTop: {
-    backgroundColor: '#FDE047',
-    borderColor: '#F59E0B',
+    backgroundColor: darkThemeColors.gold,
+    borderColor: darkThemeColors.gold,
   },
-  coinText: { fontSize: 12, fontWeight: '900', color: '#FDE047' },
-  coinTextTop: { fontSize: 12, fontWeight: '900', color: '#3B0764' },
+  coinText: { fontSize: 12, fontWeight: '900', color: darkThemeColors.gold },
+  coinTextTop: { fontSize: 12, fontWeight: '900', color: darkThemeColors.textDisabled },
   giftSheetFooter: {
     marginTop: 16,
     alignItems: 'center',
     paddingVertical: 4,
   },
   giftSheetFooterText: {
-    color: '#C4B5FD',
+    color: darkThemeColors.textPrimary,
     fontSize: 12.5,
     fontWeight: '600',
     textAlign: 'center',
   },
   menuSheetContent: {
-    backgroundColor: '#161026',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -2224,10 +2237,10 @@ const styles = StyleSheet.create({
   menuItemText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
   },
   reportSheetContent: {
-    backgroundColor: '#161026',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 24,
     padding: 24,
     marginHorizontal: 20,
@@ -2239,12 +2252,12 @@ const styles = StyleSheet.create({
   reportTitle: {
     fontSize: 19,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     marginBottom: 4,
   },
   reportSubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     marginBottom: 18,
   },
   reportReasonList: {
@@ -2255,27 +2268,27 @@ const styles = StyleSheet.create({
   reportReasonItem: {
     padding: 13,
     borderRadius: 12,
-    backgroundColor: '#201736',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   reportReasonItemSelected: {
-    borderColor: '#A855F7',
-    backgroundColor: 'rgba(168, 85, 247, 0.22)',
+    borderColor: darkThemeColors.borderStrong,
+    backgroundColor: darkThemeColors.accentMuted,
   },
   reportReasonText: {
     fontSize: 13,
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
   },
   reportReasonTextSelected: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
   reportInput: {
-    backgroundColor: '#0F0B1A',
+    backgroundColor: darkThemeColors.surface,
     borderRadius: 12,
     padding: 14,
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 13,
     minHeight: 65,
     marginBottom: 18,
@@ -2292,21 +2305,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   reportCancelText: {
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontWeight: '600',
   },
   reportSubmitBtn: {
-    backgroundColor: '#9333EA',
+    backgroundColor: darkThemeColors.surfaceHover,
     paddingVertical: 11,
     paddingHorizontal: 20,
     borderRadius: 12,
   },
   reportSubmitText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
   bondSheetContent: {
-    backgroundColor: '#161026',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 24,
     padding: 22,
     marginHorizontal: 20,
@@ -2331,13 +2344,13 @@ const styles = StyleSheet.create({
   bondTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
   },
   bondStageBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(168, 85, 247, 0.2)',
+    backgroundColor: darkThemeColors.accentMuted,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.4)',
+    borderColor: darkThemeColors.borderStrong,
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -2345,11 +2358,11 @@ const styles = StyleSheet.create({
   bondStageBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#E9D5FF',
+    color: darkThemeColors.textPrimary,
   },
   bondDescription: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     lineHeight: 18,
     marginBottom: 16,
   },
@@ -2370,12 +2383,12 @@ const styles = StyleSheet.create({
   bondMeterLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
   },
   bondMeterValue: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#C084FC',
+    color: darkThemeColors.textPrimary,
   },
   bondProgressBarBg: {
     height: 8,
@@ -2385,7 +2398,7 @@ const styles = StyleSheet.create({
   },
   bondProgressBarFill: {
     height: '100%',
-    backgroundColor: '#9333EA',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 4,
   },
   bondDimensionsContainer: {
@@ -2399,7 +2412,7 @@ const styles = StyleSheet.create({
   },
   bondDimensionName: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: darkThemeColors.textPrimary,
     width: 105,
     fontWeight: '500',
   },
@@ -2417,21 +2430,21 @@ const styles = StyleSheet.create({
   bondDimensionVal: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     width: 32,
     textAlign: 'right',
   },
   bondTipBox: {
-    backgroundColor: 'rgba(168, 85, 247, 0.08)',
+    backgroundColor: darkThemeColors.accentMuted,
     borderRadius: 10,
     padding: 10,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.2)',
+    borderColor: darkThemeColors.borderStrong,
   },
   bondTipText: {
     fontSize: 11,
-    color: '#D8B4FE',
+    color: darkThemeColors.textPrimary,
     lineHeight: 16,
   },
   bondActionsRow: {
@@ -2445,17 +2458,17 @@ const styles = StyleSheet.create({
   },
   bondResetBtnText: {
     fontSize: 12,
-    color: '#F87171',
+    color: darkThemeColors.danger,
     fontWeight: '600',
   },
   bondCloseBtn: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.surfaceHover,
     paddingVertical: 9,
     paddingHorizontal: 22,
     borderRadius: 20,
   },
   bondCloseBtnText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -2470,16 +2483,16 @@ const styles = StyleSheet.create({
   simpleCard: {
     width: '100%',
     maxWidth: 320,
-    backgroundColor: '#161124',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#2D2342',
+    borderColor: darkThemeColors.borderStrong,
     overflow: 'hidden',
   },
   simpleTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     paddingVertical: 14,
     paddingHorizontal: 20,
     borderBottomWidth: 1,
@@ -2493,7 +2506,7 @@ const styles = StyleSheet.create({
   simpleRowText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
   },
   simpleDivider: {
     height: 1,
@@ -2502,6 +2515,6 @@ const styles = StyleSheet.create({
   simpleCancelText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
   },
 });

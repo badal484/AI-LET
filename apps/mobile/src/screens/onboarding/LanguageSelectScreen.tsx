@@ -1,28 +1,30 @@
 import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useOnboardingStore } from '../../stores/onboardingStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { ToastService } from '../../components/common/Toast.js';
-import { Icon } from '../../components/common/Icon.js';
+import { Button, OptionCard, RoundButton, StepBars } from '../../components/common/index.js';
 import { tapFeedback } from '../../utils/motion.js';
 
+import { darkThemeColors, radius, typography } from '../../theme/index.js';
 const LOGO = require('../../assets/brand/logo.png');
 const MIN_AGE = 13; // same as the server (users/ageGate.ts)
 
+// Each with a sample of how their first message will sound.
 const LANGUAGES = [
-  { code: 'hinglish', name: 'Hinglish' },
-  { code: 'en', name: 'English' },
-  { code: 'hi', name: 'हिंदी (Hindi)' },
+  { code: 'hinglish', name: 'Hinglish', sub: 'Hindi + English, the way we text', preview: 'Hey! Aaj ka din kaisa tha? 😊' },
+  { code: 'en', name: 'English', sub: 'All in English', preview: 'Hey! How was your day? 😊' },
+  { code: 'hi', name: 'हिंदी (Hindi)', sub: 'देवनागरी में', preview: 'नमस्ते! आज का दिन कैसा रहा? 😊' },
 ] as const;
 
 // So characters say "thak gaye ho?" or "thak gayi ho?" the right way — never guessed from a name.
 const GENDERS = [
-  { code: 'male', label: 'Man' },
-  { code: 'female', label: 'Woman' },
-  { code: 'unspecified', label: 'Skip' },
+  { code: 'male', label: 'Man', preview: 'Thak gaye ho kya?' },
+  { code: 'female', label: 'Woman', preview: 'Thak gayi ho kya?' },
+  { code: 'unspecified', label: 'Prefer not to say', preview: 'Thak gaye kya?' },
 ] as const;
+const STEPS = 3;
 
 /**
  * The one onboarding step (owner's decision, 18 Oct 2026), all answers required: the language characters text in
@@ -39,10 +41,23 @@ export const LanguageSelectScreen: React.FC = () => {
   const ready = Boolean(selectedLanguage) && Boolean(selectedGender) && selectedAge !== null;
   // Under 12: a friendly "see you soon" instead of a dead button.
   const [tooYoungScreen, setTooYoungScreen] = useState(false);
+  // One question per screen: 0 language, 1 how to address you, 2 age.
+  const [page, setPage] = useState(0);
+  const pageReady = page === 0 ? Boolean(selectedLanguage) : page === 1 ? Boolean(selectedGender) : selectedAge !== null;
 
   const step = (by: number) => {
     tapFeedback();
     setAge(Math.min(99, Math.max(MIN_AGE, (selectedAge ?? 18) + by)));
+  };
+
+  const handleNext = () => {
+    if (!pageReady) return;
+    if (page < STEPS - 1) {
+      tapFeedback();
+      setPage(page + 1);
+      return;
+    }
+    void handleContinue();
   };
 
   const handleContinue = async () => {
@@ -65,138 +80,109 @@ export const LanguageSelectScreen: React.FC = () => {
       <View style={[styles.root, styles.young, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.youngBody}>
           <Image source={LOGO} style={styles.youngLogo} />
-          <Text style={styles.youngTitle}>See you soon! 💜</Text>
+          <Text style={styles.youngTitle}>See you soon!</Text>
           <Text style={styles.youngText}>Loveek is for ages {MIN_AGE} and up. Come back when you turn {MIN_AGE}.</Text>
         </View>
-        <Pressable onPress={() => setTooYoungScreen(false)} style={({ pressed }) => [styles.youngPrimary, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.ctaText}>I typed my age wrong</Text>
-        </Pressable>
-        <Pressable onPress={() => void logout()} style={({ pressed }) => [styles.youngSecondary, pressed && styles.pressed]} accessibilityRole="button">
-          <Text style={styles.youngSecondaryText}>Sign out</Text>
-        </Pressable>
+        <Button label="I typed my age wrong" size="lg" fullWidth onPress={() => setTooYoungScreen(false)} />
+        <Button label="Sign out" variant="ghost" size="lg" fullWidth onPress={() => void logout()} style={styles.youngSecondary} />
       </View>
     );
   }
 
+  const TITLES = [
+    { title: 'Which language should they text in?', sub: 'Their first message uses this. After that, they follow how you write.' },
+    { title: 'How should they talk to you?', sub: 'In Hinglish and Hindi the words change, like "gaye" or "gayi".' },
+    { title: 'How old are you?', sub: `Loveek is for ${MIN_AGE}+. Some characters are 18+.` },
+  ];
+  const head = TITLES[page]!;
+
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {/* A soft glow behind the header, like the sign-in screen. */}
-      <View pointerEvents="none" style={styles.glow}>
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#7C3AED" stopOpacity={0.28} />
-              <Stop offset="1" stopColor="#7C3AED" stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow)" />
-        </Svg>
+      <View style={[styles.topBar, { paddingTop: insets.top + 12 }]}>
+        <View style={styles.topRow}>
+          {page > 0 ? (
+            <RoundButton icon="chevron-left" label="Back" size={38} onPress={() => setPage(page - 1)} />
+          ) : (
+            <Image source={LOGO} style={styles.logo} />
+          )}
+          <Text style={styles.stepCount}>
+            {page + 1} of {STEPS}
+          </Text>
+        </View>
+        <StepBars step={page + 1} total={STEPS} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Image source={LOGO} style={styles.logo} />
-        <Text style={styles.title}>Quick setup</Text>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Text style={styles.title}>{head.title}</Text>
+        <Text style={styles.subtitle}>{head.sub}</Text>
 
-        {/* 1. Language */}
-        <Text style={styles.label}>Language</Text>
-        <View style={styles.langList}>
-          {LANGUAGES.map((l) => {
-            const on = selectedLanguage === l.code;
-            return (
-              <Pressable
+        {page === 0 ? (
+          <View style={styles.list}>
+            {LANGUAGES.map((l) => (
+              <OptionCard
                 key={l.code}
-                onPress={() => {
-                  tapFeedback();
-                  setLanguage(l.code);
-                }}
-                style={({ pressed }) => [styles.langCard, on && styles.langCardOn, pressed && styles.pressed]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={l.name}
-              >
-                <Text style={[styles.langName, styles.flex, on && styles.langNameOn]}>{l.name}</Text>
-                <View style={[styles.tick, on && styles.tickOn]}>{on ? <Icon name="check" size={14} color="#FFFFFF" /> : null}</View>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* 2. How to address them */}
-        <Text style={styles.label}>You are</Text>
-        <View style={styles.segment}>
-          {GENDERS.map((g) => {
-            const on = selectedGender === g.code;
-            return (
-              <Pressable
-                key={g.code}
-                onPress={() => {
-                  tapFeedback();
-                  setGender(g.code);
-                }}
-                style={({ pressed }) => [styles.segmentItem, on && styles.segmentItemOn, pressed && styles.pressed]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={g.code === 'unspecified' ? 'Prefer not to say' : g.label}
-              >
-                <Text style={[styles.segmentText, on && styles.segmentTextOn]}>{g.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* 3. Age */}
-        <Text style={styles.label}>Age</Text>
-        <View style={[styles.ageRow, tooYoung && styles.ageRowError]}>
-          <Pressable onPress={() => step(-1)} style={styles.ageStep} accessibilityLabel="One year less" hitSlop={8}>
-            <Text style={styles.ageStepText}>−</Text>
-          </Pressable>
-          <View style={styles.ageCenter}>
-            <TextInput
-              style={styles.ageInput}
-              value={selectedAge === null ? '' : String(selectedAge)}
-              onChangeText={(t) => {
-                const digits = t.replace(/[^0-9]/g, '').slice(0, 2);
-                setAge(digits ? Number(digits) : null);
-              }}
-              placeholder="--"
-              placeholderTextColor="#5E5670"
-              keyboardType="number-pad"
-              maxLength={2}
-              accessibilityLabel="Your age"
-            />
-            <Text style={styles.ageUnit}>years</Text>
+                title={l.name}
+                subtitle={l.sub}
+                preview={selectedLanguage === l.code ? l.preview : undefined}
+                selected={selectedLanguage === l.code}
+                onPress={() => setLanguage(l.code)}
+              />
+            ))}
           </View>
-          <Pressable onPress={() => step(1)} style={styles.ageStep} accessibilityLabel="One year more" hitSlop={8}>
-            <Text style={styles.ageStepText}>+</Text>
-          </Pressable>
-        </View>
+        ) : null}
 
+        {page === 1 ? (
+          <View style={styles.list}>
+            {GENDERS.map((g) => (
+              <OptionCard
+                key={g.code}
+                title={g.label}
+                preview={selectedGender === g.code ? g.preview : undefined}
+                selected={selectedGender === g.code}
+                onPress={() => setGender(g.code)}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {page === 2 ? (
+          <View style={[styles.ageRow, tooYoung && styles.ageRowError]}>
+            <Pressable onPress={() => step(-1)} style={styles.ageStep} accessibilityLabel="One year less" hitSlop={8}>
+              <Text style={styles.ageStepText}>−</Text>
+            </Pressable>
+            <View style={styles.ageCenter}>
+              <TextInput
+                style={styles.ageInput}
+                value={selectedAge === null ? '' : String(selectedAge)}
+                onChangeText={(t) => {
+                  const digits = t.replace(/[^0-9]/g, '').slice(0, 2);
+                  setAge(digits ? Number(digits) : null);
+                }}
+                placeholder="--"
+                placeholderTextColor={darkThemeColors.textMuted}
+                keyboardType="number-pad"
+                maxLength={2}
+                accessibilityLabel="Your age"
+              />
+              <Text style={styles.ageUnit}>years</Text>
+            </View>
+            <Pressable onPress={() => step(1)} style={styles.ageStep} accessibilityLabel="One year more" hitSlop={8}>
+              <Text style={styles.ageStepText}>+</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
         <View style={styles.footerInner}>
-          <Pressable
-            onPress={handleContinue}
-            disabled={!ready || isSubmitting}
-            style={({ pressed }) => [styles.cta, (!ready || isSubmitting) && styles.ctaOff, pressed && ready && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !ready || isSubmitting }}
-          >
-            <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="cta" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor="#EC4899" />
-                  <Stop offset="1" stopColor="#8B5CF6" />
-                </LinearGradient>
-              </Defs>
-              <Rect x="0" y="0" width="100%" height="100%" rx="18" fill="url(#cta)" />
-            </Svg>
-            <Text style={styles.ctaText}>{isSubmitting ? 'Saving…' : 'Continue'}</Text>
-          </Pressable>
+          <Button
+            label={isSubmitting ? 'Saving…' : page < STEPS - 1 ? 'Continue' : 'Start chatting'}
+            size="lg"
+            fullWidth
+            disabled={!pageReady || isSubmitting}
+            isLoading={isSubmitting}
+            onPress={handleNext}
+          />
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -204,82 +190,40 @@ export const LanguageSelectScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0B0614' },
-  flex: { flex: 1 },
-  glow: { position: 'absolute', left: 0, right: 0, top: 0, height: 320 },
-  content: {
-    paddingHorizontal: 22,
-    paddingBottom: 24,
-    width: '100%',
-    maxWidth: 480,
-    alignSelf: 'center',
-  },
-  logo: { width: 40, height: 40, borderRadius: 20, marginBottom: 10 },
-  title: { color: '#FFFFFF', fontSize: 26, fontWeight: '900', letterSpacing: -0.4 },
-  label: { color: '#E6E0F2', fontSize: 15, fontWeight: '800', marginTop: 24, marginBottom: 10 },
-
-  langList: { gap: 8 },
-  langCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
-    borderRadius: 18,
-    backgroundColor: '#150F22',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.07)',
-  },
-  langCardOn: { borderColor: '#A78BFA', backgroundColor: '#1D1430' },
-  langName: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  langNameOn: { color: '#D8B4FE' },
-  tick: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  tickOn: { backgroundColor: '#8B5CF6', borderColor: '#8B5CF6' },
-
-  segment: { flexDirection: 'row', gap: 8 },
-  segmentItem: {
-    flex: 1,
-    height: 46,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#150F22',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.07)',
-  },
-  segmentItemOn: { borderColor: '#A78BFA', backgroundColor: '#1D1430' },
-  segmentText: { color: '#E6E0F2', fontSize: 15, fontWeight: '700' },
-  segmentTextOn: { color: '#D8B4FE' },
+  root: { flex: 1, backgroundColor: darkThemeColors.background },
+  topBar: { paddingHorizontal: 22, width: '100%', maxWidth: 480, alignSelf: 'center', gap: 14 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 38 },
+  stepCount: { ...typography.footnote, color: darkThemeColors.textMuted, fontWeight: '600' },
+  logo: { width: 32, height: 32, borderRadius: 16 },
+  content: { paddingHorizontal: 22, paddingTop: 28, paddingBottom: 24, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  title: { ...typography.display, color: darkThemeColors.textPrimary },
+  subtitle: { ...typography.body, color: darkThemeColors.textSecondary, marginTop: 8 },
+  list: { gap: 10, marginTop: 26 },
 
   ageRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#150F22',
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.07)',
-    padding: 6,
+    backgroundColor: darkThemeColors.surface,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: darkThemeColors.border,
+    padding: 8,
+    marginTop: 26,
   },
-  ageRowError: { borderColor: '#F87171' },
-  ageStep: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.07)', alignItems: 'center', justifyContent: 'center' },
-  ageStepText: { color: '#FFFFFF', fontSize: 24, fontWeight: '600', marginTop: -2 },
+  ageRowError: { borderColor: darkThemeColors.danger },
+  ageStep: { width: 52, height: 52, borderRadius: 26, backgroundColor: darkThemeColors.surfaceHover, alignItems: 'center', justifyContent: 'center' },
+  ageStepText: { color: darkThemeColors.textPrimary, fontSize: 26, fontWeight: '500', marginTop: -2 },
   ageCenter: { flex: 1, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 6 },
-  ageInput: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', minWidth: 44, textAlign: 'center', padding: 0 },
-  ageUnit: { color: '#9E97B0', fontSize: 15, fontWeight: '600' },
+  ageInput: { color: darkThemeColors.textPrimary, fontSize: 40, fontWeight: '800', minWidth: 56, textAlign: 'center', padding: 0 },
+  ageUnit: { color: darkThemeColors.textSecondary, fontSize: 15, fontWeight: '600' },
+
   young: { paddingHorizontal: 22, justifyContent: 'space-between' },
   youngBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   youngLogo: { width: 72, height: 72, borderRadius: 36, marginBottom: 20 },
-  youngTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: '900', textAlign: 'center' },
-  youngText: { color: '#B9B2CC', fontSize: 16, lineHeight: 23, textAlign: 'center', marginTop: 10 },
-  youngPrimary: { height: 54, borderRadius: 18, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
-  youngSecondary: { height: 50, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  youngSecondaryText: { color: '#B9B2CC', fontSize: 15, fontWeight: '700' },
+  youngTitle: { ...typography.display, color: darkThemeColors.textPrimary, textAlign: 'center' },
+  youngText: { ...typography.body, color: darkThemeColors.textSecondary, textAlign: 'center', marginTop: 10 },
+  youngSecondary: { marginTop: 8 },
 
-
-  footer: { paddingHorizontal: 22, paddingTop: 12, backgroundColor: '#0B0614', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.06)' },
+  footer: { paddingHorizontal: 22, paddingTop: 12, backgroundColor: darkThemeColors.background },
   footerInner: { width: '100%', maxWidth: 480, alignSelf: 'center' },
-  cta: { height: 56, borderRadius: 18, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  ctaOff: { opacity: 0.4 },
-  ctaText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
 });

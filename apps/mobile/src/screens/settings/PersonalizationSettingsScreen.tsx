@@ -155,7 +155,7 @@ export const PersonalizationSettingsScreen: React.FC = () => {
                   onValueChange={handleTogglePersonalization}
                   disabled={savingSettings}
                   trackColor={{ false: darkThemeColors.surfaceElevated, true: darkThemeColors.accent }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={darkThemeColors.textPrimary}
                 />
               </View>
 
@@ -171,7 +171,7 @@ export const PersonalizationSettingsScreen: React.FC = () => {
                   onValueChange={handleToggleProgression}
                   disabled={savingSettings}
                   trackColor={{ false: darkThemeColors.surfaceElevated, true: darkThemeColors.accent }}
-                  thumbColor="#FFFFFF"
+                  thumbColor={darkThemeColors.textPrimary}
                 />
               </View>
             </View>
@@ -326,17 +326,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badge: {
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: darkThemeColors.accentMuted,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
+    borderColor: darkThemeColors.borderStrong,
   },
   badgeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#818cf8',
+    color: darkThemeColors.textPrimary,
   },
   interactionsText: {
     fontSize: 12,
@@ -346,14 +346,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 6,
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
+    backgroundColor: darkThemeColors.dangerBg,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: darkThemeColors.dangerBg,
   },
   resetButtonText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#f87171',
+    color: darkThemeColors.danger,
   },
   emptyCard: {
     padding: spacing.xl,

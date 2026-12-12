@@ -5,6 +5,7 @@ import { Icon } from './common/index.js';
 import { GradientFill } from './common/GradientFill.js';
 import { tapFeedback } from '../utils/motion.js';
 
+import { darkThemeColors } from '../theme/index.js';
 /**
  * "Have a code?" — codes made in the admin console (Settings → Promo codes): free Premium days or free coins.
  * Folded into one quiet row until tapped; the result (what they got) is shown right in the box.
@@ -42,7 +43,7 @@ export const PromoCodeBox: React.FC = () => {
       >
         <Text style={styles.rowEmoji}>🎁</Text>
         <Text style={styles.rowText}>Have a code?</Text>
-        <Icon name="arrow-right" size={16} color="#8E86A3" />
+        <Icon name="arrow-right" size={16} color={darkThemeColors.textSecondary} />
       </Pressable>
     );
   }
@@ -52,8 +53,8 @@ export const PromoCodeBox: React.FC = () => {
       <GradientFill
         radial
         colors={[
-          ['#EC4899', 0.2],
-          ['#8B5CF6', 0.06],
+          ['#FFFFFF', 0.10],
+          ['#FFFFFF', 0.06],
           ['#1A1428', 0],
         ]}
       />
@@ -67,7 +68,7 @@ export const PromoCodeBox: React.FC = () => {
             setResult(null);
           }}
           placeholder="LAUNCH30"
-          placeholderTextColor="#5E5670"
+          placeholderTextColor={darkThemeColors.textMuted}
           autoCapitalize="characters"
           autoCorrect={false}
           autoFocus
@@ -86,9 +87,9 @@ export const PromoCodeBox: React.FC = () => {
           ]}
           accessibilityRole="button"
         >
-          <GradientFill colors={['#7C3AED', '#DB2777']} />
+          <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />
           {busy ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={darkThemeColors.textPrimary} />
           ) : (
             <Text style={styles.applyText}>Apply</Text>
           )}
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 16,
-    backgroundColor: '#140F20',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.07)',
   },
@@ -128,30 +129,30 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(236,72,153,0.14)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   rowEmoji: { fontSize: 18 },
-  rowText: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  rowText: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.8 },
   box: {
     padding: 16,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#1A1428',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(196,181,253,0.2)',
+    borderColor: darkThemeColors.borderStrong,
   },
-  title: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  sub: { color: '#B9B2CC', fontSize: 13, marginTop: 2 },
+  title: { color: darkThemeColors.textPrimary, fontSize: 17, fontWeight: '800' },
+  sub: { color: darkThemeColors.textSecondary, fontSize: 13, marginTop: 2 },
   inputRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   input: {
     flex: 1,
     height: 50,
-    color: '#FFFFFF',
-    backgroundColor: '#120D1D',
+    color: darkThemeColors.textPrimary,
+    backgroundColor: darkThemeColors.surface,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: 'rgba(167,139,250,0.5)',
+    borderColor: darkThemeColors.borderStrong,
     paddingHorizontal: 14,
     fontSize: 17,
     fontWeight: '800',
@@ -166,8 +167,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   off: { opacity: 0.5 },
-  applyText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  applyText: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '800' },
   result: { marginTop: 10, fontSize: 14, fontWeight: '700' },
-  ok: { color: '#6EE7B7' },
-  bad: { color: '#FCA5A5' },
+  ok: { color: darkThemeColors.success },
+  bad: { color: darkThemeColors.textPrimary },
 });

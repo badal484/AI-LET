@@ -3,11 +3,10 @@ import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Switch,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { UserNotificationPreferenceData } from '@ai-companion/types';
-import { Icon, IconButton, ToastService } from '../../components/common/index.js';
+import { Icon, ToastService, ScreenHeader } from '../../components/common/index.js';
 import { NotificationApi } from '../../services/api/notificationApi.js';
 import { PushService } from '../../services/push/PushService.js';
-import { darkThemeColors, spacing } from '../../theme/index.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
+import { darkThemeColors, spacing, radius } from '../../theme/index.js';
 
 /**
  * Notifications, kept simple: is this phone getting them, three choices, lock-screen text, quiet hours,
@@ -66,21 +65,13 @@ export const NotificationPreferencesScreen: React.FC = () => {
         <Text style={styles.rowTitle}>{title}</Text>
         <Text style={styles.rowSub}>{sub}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ false: '#3A3F55', true: darkThemeColors.accent }} thumbColor="#FFFFFF" />
+      <Switch value={value} onValueChange={onChange} trackColor={{ false: '#3A3F55', true: darkThemeColors.accent }} thumbColor={darkThemeColors.textPrimary} />
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill radial colors={[['#A855F7', 0.2], ['#EC4899', 0.05], ['#0B0614', 0]]} />
-      </View>
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <IconButton icon="arrow-left" size="sm" variant="surface" onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={styles.title}>Notifications</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Notifications" onBack={() => navigation.goBack()} />
 
       {!prefs ? (
         <ActivityIndicator style={{ marginTop: spacing.xl }} color={darkThemeColors.accent} />
@@ -150,15 +141,15 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(52,211,153,0.35)',
-    backgroundColor: 'rgba(52,211,153,0.08)',
+    borderColor: darkThemeColors.successBg,
+    backgroundColor: darkThemeColors.successBg,
   },
-  statusOff: { borderColor: 'rgba(251,191,36,0.4)', backgroundColor: 'rgba(251,191,36,0.08)' },
+  statusOff: { borderColor: darkThemeColors.goldBg, backgroundColor: darkThemeColors.goldBg },
   statusTitle: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '700' },
   statusSub: { color: darkThemeColors.textSecondary, fontSize: 12, marginTop: 2 },
   turnOn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: darkThemeColors.accent },
-  turnOnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  card: { backgroundColor: darkThemeColors.surface, borderRadius: 16, borderWidth: 1, borderColor: darkThemeColors.border, paddingHorizontal: spacing.md },
+  turnOnText: { color: darkThemeColors.accentText, fontSize: 13, fontWeight: '700' },
+  card: { backgroundColor: darkThemeColors.surface, borderRadius: radius.lg, paddingHorizontal: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14 },
   rowBorder: { borderTopWidth: 1, borderTopColor: darkThemeColors.border },
   rowText: { flex: 1 },
@@ -166,8 +157,8 @@ const styles = StyleSheet.create({
   rowSub: { color: darkThemeColors.textMuted, fontSize: 12, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 14 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: darkThemeColors.border },
-  chipOn: { borderColor: '#EC4899', backgroundColor: 'rgba(236,72,153,0.12)' },
+  chipOn: { borderColor: darkThemeColors.borderStrong, backgroundColor: darkThemeColors.accentMuted },
   chipText: { color: darkThemeColors.textSecondary, fontSize: 13 },
-  chipTextOn: { color: '#F472B6', fontWeight: '600' },
+  chipTextOn: { color: darkThemeColors.textPrimary, fontWeight: '600' },
   link: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14 },
 });

@@ -3,6 +3,7 @@ import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { ChatBackdrop } from '../chat/ChatBackdrop.js';
 import { useReduceMotion } from '../../utils/motion.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 const LOGO = require('../../assets/brand/logo.png');
 /** Small copies of five faces, inside the app: the sign-in screen shows them instantly, even with no network. */
 const LOCAL_FACES = [
@@ -63,17 +64,17 @@ const styles = StyleSheet.create({
     width: 76,
     height: 76,
     borderRadius: 38,
-    shadowColor: '#EC4899',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.55,
     shadowRadius: 22,
     elevation: 14,
   },
   logo: { width: 76, height: 76, borderRadius: 38 },
-  wordmark: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', letterSpacing: -0.5, marginTop: 12 },
+  wordmark: { color: darkThemeColors.textPrimary, fontSize: 30, fontWeight: '900', letterSpacing: -0.5, marginTop: 12 },
   facesRow: { flexDirection: 'row', alignItems: 'center', marginTop: 18, paddingHorizontal: 8 },
-  face: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: '#0A0812' },
-  facesText: { color: '#C9C2DA', fontSize: 13, fontWeight: '600', marginLeft: 10, flexShrink: 1 },
-  title: { color: '#FFFFFF', fontSize: 24, fontWeight: '800', marginTop: 26, textAlign: 'center' },
-  subtitle: { color: '#9E97B0', fontSize: 14.5, lineHeight: 21, marginTop: 6, textAlign: 'center', paddingHorizontal: 12 },
+  face: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: darkThemeColors.border },
+  facesText: { color: darkThemeColors.textSecondary, fontSize: 13, fontWeight: '600', marginLeft: 10, flexShrink: 1 },
+  title: { color: darkThemeColors.textPrimary, fontSize: 24, fontWeight: '800', marginTop: 26, textAlign: 'center' },
+  subtitle: { color: darkThemeColors.textSecondary, fontSize: 14.5, lineHeight: 21, marginTop: 6, textAlign: 'center', paddingHorizontal: 12 },
 });

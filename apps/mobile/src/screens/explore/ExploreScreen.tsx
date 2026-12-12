@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   chatButtonText: {
-    color: '#000000',
+    color: darkThemeColors.accentText,
     fontWeight: '700',
     ...typography.labelMedium,
   },

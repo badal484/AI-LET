@@ -102,7 +102,7 @@ Skeleton.Card = ({ height = 120, style }) => (
 const styles = StyleSheet.create({
   base: {
     // A touch of the app's purple, so loading bones sit in the page instead of looking grey.
-    backgroundColor: '#1B1428',
+    backgroundColor: darkThemeColors.surfaceElevated,
     overflow: 'hidden',
   },
   shine: { position: 'absolute', top: 0, bottom: 0, left: 0, width: SHINE },

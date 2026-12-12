@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   },
   captionText: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '500',
   },
 });

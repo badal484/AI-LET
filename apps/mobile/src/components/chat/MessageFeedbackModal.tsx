@@ -11,6 +11,7 @@ import {
 import { feedbackApi, SubmitFeedbackParams } from '../../services/api/feedbackApi';
 import { Icon } from '../common/Icon';
 
+import { darkThemeColors } from '../../theme/index.js';
 interface MessageFeedbackModalProps {
   visible: boolean;
   conversationId: string;
@@ -92,7 +93,7 @@ export const MessageFeedbackModal: React.FC<MessageFeedbackModalProps> = ({
               <Icon
                 name="thumbs-up"
                 size={22}
-                color={score === 1 ? '#10B981' : '#6B7280'}
+                color={score === 1 ? darkThemeColors.success : '#6B7280'}
               />
               <Text style={[styles.scoreText, score === 1 && styles.scoreTextActive]}>Good</Text>
             </TouchableOpacity>
@@ -104,7 +105,7 @@ export const MessageFeedbackModal: React.FC<MessageFeedbackModalProps> = ({
               <Icon
                 name="thumbs-down"
                 size={22}
-                color={score === -1 ? '#EF4444' : '#6B7280'}
+                color={score === -1 ? darkThemeColors.danger : '#6B7280'}
               />
               <Text style={[styles.scoreText, score === -1 && styles.scoreTextActive]}>Bad</Text>
             </TouchableOpacity>
@@ -134,7 +135,7 @@ export const MessageFeedbackModal: React.FC<MessageFeedbackModalProps> = ({
           <TextInput
             style={styles.textInput}
             placeholder="Optional comment or suggestions..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={darkThemeColors.textSecondary}
             value={comment}
             onChangeText={setComment}
             multiline
@@ -153,7 +154,7 @@ export const MessageFeedbackModal: React.FC<MessageFeedbackModalProps> = ({
               disabled={!score || submitting}
             >
               {submitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={darkThemeColors.textPrimary} />
               ) : (
                 <Text style={styles.submitButtonText}>Submit Feedback</Text>
               )}
@@ -183,12 +184,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#111827',
+    color: darkThemeColors.accentText,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 13,
-    color: '#6B7280',
+    color: darkThemeColors.textMuted,
     textAlign: 'center',
     marginTop: 4,
     marginBottom: 16,
@@ -201,18 +202,18 @@ const styles = StyleSheet.create({
   },
   scoreButton: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: darkThemeColors.accent,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 24,
     alignItems: 'center',
   },
   scoreButtonActivePositive: {
-    borderColor: '#10B981',
+    borderColor: darkThemeColors.success,
     backgroundColor: '#ECFDF5',
   },
   scoreButtonActiveNegative: {
-    borderColor: '#EF4444',
+    borderColor: darkThemeColors.danger,
     backgroundColor: '#FEF2F2',
   },
   scoreEmoji: {
@@ -221,11 +222,11 @@ const styles = StyleSheet.create({
   scoreText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#4B5563',
+    color: darkThemeColors.textMuted,
     marginTop: 4,
   },
   scoreTextActive: {
-    color: '#111827',
+    color: darkThemeColors.accentText,
   },
   reasonsContainer: {
     marginBottom: 12,
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
   reasonHeader: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#374151',
+    color: darkThemeColors.textDisabled,
     marginBottom: 6,
   },
   chipsWrap: {
@@ -247,27 +248,27 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#F3F4F6',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: darkThemeColors.accent,
   },
   chipActive: {
     backgroundColor: '#EDE9FE',
-    borderColor: '#8B5CF6',
+    borderColor: darkThemeColors.borderStrong,
   },
   chipText: {
     fontSize: 11,
-    color: '#4B5563',
+    color: darkThemeColors.textMuted,
   },
   chipTextActive: {
-    color: '#6D28D9',
+    color: darkThemeColors.textMuted,
     fontWeight: '600',
   },
   textInput: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: darkThemeColors.accent,
     borderRadius: 8,
     padding: 10,
     fontSize: 13,
-    color: '#111827',
+    color: darkThemeColors.accentText,
     marginBottom: 16,
     height: 60,
     textAlignVertical: 'top',
@@ -283,21 +284,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   cancelButtonText: {
-    color: '#6B7280',
+    color: darkThemeColors.textMuted,
     fontWeight: '600',
     fontSize: 14,
   },
   submitButton: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: darkThemeColors.surfaceHover,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 8,
   },
   submitButtonDisabled: {
-    backgroundColor: '#9CA3AF',
+    backgroundColor: darkThemeColors.surfaceHover,
   },
   submitButtonText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '600',
     fontSize: 14,
   },

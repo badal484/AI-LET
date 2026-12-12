@@ -87,7 +87,7 @@ export const CampaignMessages: React.FC<{ navigationRef: NavigationContainerRefW
                 </View>
               ) : null}
               <Pressable onPress={() => close(popup)} style={styles.close} hitSlop={12} accessibilityLabel="Close">
-                <Icon name="close" size={14} color="#fff" />
+                <Icon name="close" size={14} color={darkThemeColors.textPrimary} />
               </Pressable>
               <View style={styles.cardBody}>
                 {popup.sender && popup.imageUrl && (
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(236,72,153,0.15)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   bannerText: { flex: 1 },
   bannerTitle: { color: darkThemeColors.textPrimary, fontSize: 14, fontWeight: '700' },

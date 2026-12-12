@@ -26,12 +26,11 @@ const Glow: React.FC<{ color: string; size: number; style: object }> = ({ color,
   </View>
 );
 
-export const ChatBackdrop: React.FC = () => (
-  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    <Glow color="#8B5CF6" size={520} style={{ top: -180, right: -220, width: 520, height: 520 }} />
-    <Glow color="#EC4899" size={460} style={{ bottom: 40, left: -240, width: 460, height: 460 }} />
-  </View>
-);
+/** Noir: the chat sits on plain black, so the backdrop draws nothing (kept so callers don't change). */
+export const ChatBackdrop: React.FC = () => null;
+
+/** The soft glow, kept for anything that still wants one. */
+export const ChatGlow = Glow;
 
 const styles = StyleSheet.create({
   glow: { position: 'absolute' },

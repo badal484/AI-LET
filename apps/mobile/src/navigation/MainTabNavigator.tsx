@@ -10,9 +10,11 @@ import type { MainTabParamList } from './types.js';
 import { Icon, IconName } from '../components/common/Icon.js';
 import { useUnreadChats } from '../services/realtime/useUnreadChats.js';
 import { tapFeedback, useReduceMotion } from '../utils/motion.js';
+import { darkThemeColors as C, layout } from '../theme/index.js';
 
-const ACTIVE = '#C4A5FF';
-const INACTIVE = '#6B6680';
+const ACTIVE = C.textPrimary;
+const INACTIVE = C.textMuted;
+
 
 /** The tab's icon springs a little when the tab becomes active; the unread badge pops in when it appears. */
 const TabIcon: React.FC<{ name: IconName; focused: boolean; badge: number }> = ({ name, focused, badge }) => {
@@ -32,7 +34,7 @@ const TabIcon: React.FC<{ name: IconName; focused: boolean; badge: number }> = (
   return (
     <View style={styles.iconWrapper}>
       <Animated.View style={{ transform: [{ scale: pop }] }}>
-        <Icon name={name} size={23} color={focused ? ACTIVE : INACTIVE} focused={focused} />
+        <Icon name={name} size={21} color={focused ? C.accentText : INACTIVE} />
       </Animated.View>
       {/* Chats with unread messages (live), like WhatsApp */}
       <Animated.View style={[styles.unreadBadge, { transform: [{ scale: badgeScale }] }]} pointerEvents="none">
@@ -52,8 +54,9 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigat
     <View
       style={[
         styles.tabBarContainer,
-        { paddingBottom: Math.max(insets.bottom, 6) },
+        { bottom: Math.max(insets.bottom, 8) + 4 },
       ]}
+      pointerEvents="box-none"
     >
       <View style={styles.tabBarInner}>
         {state.routes.map((route, index) => {
@@ -90,29 +93,27 @@ const CustomTabBar: React.FC<BottomTabBarProps> = ({ state, descriptors, navigat
             label = 'Profile';
           }
 
-          const activeColor = isFocused ? '#FFFFFF' : INACTIVE;
+          const activeColor = isFocused ? ACTIVE : INACTIVE;
 
           return (
             <TouchableOpacity
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
               onPress={onPress}
               style={styles.tabButton}
               activeOpacity={0.75}
             >
-              <TabIcon name={iconName} focused={isFocused} badge={route.name === 'Conversations' ? unreadChats : 0} />
-
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: activeColor },
-                  isFocused && styles.activeLabelFont,
-                ]}
-              >
-                {label}
-              </Text>
+              {/* The open tab is a white pill with its name; the others are just icons. */}
+              <View style={[styles.tabPill, isFocused && styles.tabPillOn]}>
+                <TabIcon name={iconName} focused={isFocused} badge={route.name === 'Conversations' ? unreadChats : 0} />
+                {isFocused ? (
+                  <Text style={[styles.tabLabel, { color: activeColor }, styles.activeLabelFont]} numberOfLines={1}>
+                    {label}
+                  </Text>
+                ) : null}
+              </View>
             </TouchableOpacity>
           );
         })}
@@ -143,22 +144,47 @@ export const MainTabNavigator: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  // A floating dock over the content (tab screens leave layout.tabBarClearance at the bottom).
   tabBarContainer: {
-    backgroundColor: '#07060B',
-    borderTopWidth: 1,
-    borderTopColor: '#161422',
-    paddingTop: 8,
+    position: 'absolute',
+    left: layout.tabBarInset,
+    right: layout.tabBarInset,
   },
   tabBarInner: {
     flexDirection: 'row',
-    maxWidth: 640,
+    height: layout.tabBarHeight,
+    maxWidth: 520,
     width: '100%',
     alignSelf: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    borderRadius: layout.tabBarHeight / 2,
+    backgroundColor: C.surfaceElevated,
+    borderWidth: 1,
+    borderColor: C.borderStrong,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    elevation: 14,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 22,
+    overflow: 'hidden',
+  },
+  tabPillOn: {
+    backgroundColor: C.accent,
   },
   iconWrapper: {
     position: 'relative',
@@ -168,33 +194,30 @@ const styles = StyleSheet.create({
   },
   unreadBadge: {
     position: 'absolute',
-    top: -6,
-    right: -12,
+    top: -7,
+    right: -11,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 5,
     borderRadius: 9,
-    backgroundColor: '#E11D48',
-    borderWidth: 1.5,
-    borderColor: '#07060B',
+    backgroundColor: C.danger,
+    borderWidth: 2,
+    borderColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   unreadBadgeText: {
-    color: '#FFFFFF',
+    color: C.textPrimary,
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '800',
     lineHeight: 12,
   },
   tabLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 3,
+    fontSize: 12.5,
+    fontWeight: '600',
   },
   activeLabelFont: {
-    fontWeight: '700',
+    fontWeight: '800',
+    color: C.accentText,
   },
 });
-
-
-

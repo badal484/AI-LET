@@ -96,7 +96,7 @@ export const ConversationStyleScreen: React.FC = () => {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.primaryButtonText}>Continue</Text>
-            <Icon name="arrow-right" size={14} color="#000000" />
+            <Icon name="arrow-right" size={14} color={darkThemeColors.accentText} />
           </View>
         </TouchableOpacity>
       </View>
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   styleCardSelected: {
     borderColor: darkThemeColors.accent,
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   styleIcon: {
     fontSize: 24,
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     ...typography.labelLarge,
-    color: '#FFFFFF',
+    color: darkThemeColors.accentText,
     fontWeight: '700',
     fontSize: 16,
   },

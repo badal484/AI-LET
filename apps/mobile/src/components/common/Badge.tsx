@@ -36,49 +36,49 @@ export const Badge: React.FC<BadgeProps> = ({
         return {
           bg: darkThemeColors.goldBg,
           text: darkThemeColors.gold,
-          border: 'rgba(234, 179, 8, 0.4)',
+          border: darkThemeColors.goldBg,
         };
       case 'verified':
         return {
           bg: darkThemeColors.verifiedBg,
           text: darkThemeColors.verified,
-          border: 'rgba(56, 189, 248, 0.4)',
+          border: 'rgba(255, 255, 255, 0.14)',
         };
       case 'partner':
         return {
           bg: darkThemeColors.partnerBg,
           text: darkThemeColors.partner,
-          border: 'rgba(168, 85, 247, 0.4)',
+          border: 'rgba(255, 255, 255, 0.14)',
         };
       case 'voice':
         return {
           bg: darkThemeColors.voiceActiveBg,
           text: darkThemeColors.voiceActive,
-          border: 'rgba(16, 185, 129, 0.4)',
+          border: darkThemeColors.successBg,
         };
       case 'success':
         return {
           bg: darkThemeColors.successBg,
           text: darkThemeColors.success,
-          border: 'rgba(52, 211, 153, 0.4)',
+          border: darkThemeColors.successBg,
         };
       case 'warning':
         return {
           bg: darkThemeColors.warningBg,
           text: darkThemeColors.warning,
-          border: 'rgba(251, 191, 36, 0.4)',
+          border: darkThemeColors.goldBg,
         };
       case 'danger':
         return {
           bg: darkThemeColors.dangerBg,
           text: darkThemeColors.danger,
-          border: 'rgba(248, 113, 113, 0.4)',
+          border: darkThemeColors.dangerBg,
         };
       case 'stage':
         return {
           bg: darkThemeColors.accentMuted,
           text: darkThemeColors.accent,
-          border: 'rgba(157, 101, 255, 0.3)',
+          border: 'rgba(255, 255, 255, 0.14)',
         };
       case 'count':
         return {

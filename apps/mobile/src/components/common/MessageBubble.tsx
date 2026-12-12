@@ -248,8 +248,8 @@ const MessageBubbleBase: React.FC<MessageBubbleProps> = ({
                     onPress={() => onQuotePress?.(replyTo.id)}
                     accessibilityLabel="Go to the quoted message"
                   >
-                    <Text style={styles.quoteName}>{replyTo.role === 'user' ? 'You' : characterName || 'Them'}</Text>
-                    <Text style={styles.quoteText} numberOfLines={2}>
+                    <Text style={[styles.quoteName, isUser && styles.onUserText]}>{replyTo.role === 'user' ? 'You' : characterName || 'Them'}</Text>
+                    <Text style={[styles.quoteText, isUser && styles.onUserMuted]} numberOfLines={2}>
                       {replyTo.available ? replyTo.snippet : 'Message unavailable'}
                     </Text>
                   </TouchableOpacity>
@@ -261,7 +261,7 @@ const MessageBubbleBase: React.FC<MessageBubbleProps> = ({
                     return (
                       <View style={styles.giftCard} accessibilityLabel={`${isUser ? 'You sent' : 'Sent you'} a ${gift[2]}`}>
                         <Text style={styles.giftCardEmoji}>{gift[1]}</Text>
-                        <Text style={styles.giftCardText}>
+                        <Text style={[styles.giftCardText, isUser && styles.onUserText]}>
                           {isUser ? `You sent ${characterName?.split(' ')[0] || 'them'} a ${gift[2]}` : `${gift[2]} for you`}
                         </Text>
                       </View>
@@ -300,7 +300,7 @@ const MessageBubbleBase: React.FC<MessageBubbleProps> = ({
                           accessibilityRole="button"
                           accessibilityLabel="Copy code"
                         >
-                          <Icon name="copy" size={12} color="#CBD5E1" />
+                          <Icon name="copy" size={12} color={darkThemeColors.textPrimary} />
                           <Text style={styles.codeCopyText}>Copy</Text>
                         </TouchableOpacity>
                       </View>
@@ -339,7 +339,7 @@ const MessageBubbleBase: React.FC<MessageBubbleProps> = ({
                     {formattedTime}
                   </Text>
                   {isUser && !isFailed && !isStreaming && pIdx === arr.length - 1 && (
-                    <Icon name="check-double" size={13} color="#22C55E" style={{ marginLeft: 2 }} />
+                    <Icon name="check-double" size={13} color="rgba(0, 0, 0, 0.5)" style={{ marginLeft: 2 }} />
                   )}
                 </View>
                 )}
@@ -497,32 +497,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 20,
   },
+  // You: white with black text. Them: dark grey. Flat, no shadows.
   userBubble: {
-    backgroundColor: '#5B21A0',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.16)',
-    borderBottomRightRadius: 4,
-    shadowColor: '#5B21A0',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 6,
-    elevation: 3,
+    backgroundColor: darkThemeColors.bubbleUser,
+    borderBottomRightRadius: 6,
   },
   assistantBubble: {
-    backgroundColor: '#241938',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    borderBottomLeftRadius: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.35,
-    shadowRadius: 5,
-    elevation: 2,
+    backgroundColor: darkThemeColors.bubbleThem,
+    borderBottomLeftRadius: 6,
   },
   streamingBubble: {
-    borderColor: '#A855F7',
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1,
-    shadowColor: '#A855F7',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
@@ -530,7 +517,7 @@ const styles = StyleSheet.create({
   failedBubble: {
     borderColor: darkThemeColors.danger,
     borderWidth: 1,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: darkThemeColors.dangerBg,
   },
   quote: {
     borderLeftWidth: 3,
@@ -540,17 +527,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   quoteOnUser: {
-    backgroundColor: 'rgba(0, 0, 0, 0.18)',
-    borderLeftColor: '#F0ABFC',
+    backgroundColor: 'rgba(0, 0, 0, 0.08)',
+    borderLeftColor: darkThemeColors.borderStrong,
   },
   quoteOnAssistant: {
     backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderLeftColor: '#A78BFA',
+    borderLeftColor: darkThemeColors.borderStrong,
   },
   quoteName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#E9D5FF',
+    color: darkThemeColors.textPrimary,
     marginBottom: 1,
   },
   quoteText: {
@@ -559,13 +546,13 @@ const styles = StyleSheet.create({
   },
   highlightBubble: {
     borderWidth: 2,
-    borderColor: '#F0ABFC',
+    borderColor: darkThemeColors.borderStrong,
   },
   codeCard: {
     borderRadius: 12,
-    backgroundColor: '#0A0614',
+    backgroundColor: darkThemeColors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(168, 85, 247, 0.25)',
+    borderColor: darkThemeColors.borderStrong,
     overflow: 'hidden',
     marginTop: 4,
     marginBottom: 4,
@@ -577,7 +564,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    backgroundColor: '#140C24',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
@@ -590,22 +577,22 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FF5F56',
+    backgroundColor: darkThemeColors.danger,
   },
   codeDotYellow: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#FFBD2E',
+    backgroundColor: darkThemeColors.gold,
   },
   codeDotGreen: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#27C93F',
+    backgroundColor: darkThemeColors.online,
   },
   codeLang: {
-    color: '#C084FC',
+    color: darkThemeColors.textPrimary,
     fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -621,7 +608,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   codeCopyText: {
-    color: '#CBD5E1',
+    color: darkThemeColors.textPrimary,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -629,7 +616,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   codeText: {
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
     fontSize: 12.5,
     lineHeight: 19,
     fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
@@ -637,7 +624,7 @@ const styles = StyleSheet.create({
   inlineCode: {
     fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
     fontSize: 14,
-    color: '#F0ABFC',
+    color: darkThemeColors.textPrimary,
     backgroundColor: 'rgba(10, 6, 20, 0.6)',
   },
   messageText: {
@@ -646,16 +633,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   userText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.bubbleUserText,
     fontWeight: '400',
   },
   assistantText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '400',
   },
   cancelledLabel: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontStyle: 'italic',
     marginTop: 4,
   },
@@ -669,12 +656,14 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontSize: 11,
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
+  onUserText: { color: darkThemeColors.bubbleUserText },
+  onUserMuted: { color: 'rgba(0, 0, 0, 0.6)' },
   giftCard: { alignItems: 'center', paddingHorizontal: 6, paddingTop: 2, gap: 2 },
   giftCardEmoji: { fontSize: 46, lineHeight: 56 },
-  giftCardText: { color: '#F5E9FF', fontSize: 13.5, fontWeight: '600', textAlign: 'center' },
+  giftCardText: { color: darkThemeColors.textPrimary, fontSize: 13.5, fontWeight: '600', textAlign: 'center' },
   bubbleFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -689,16 +678,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   userTimestamp: {
-    color: '#D8B4FE',
-    opacity: 0.85,
+    color: 'rgba(0, 0, 0, 0.5)',
   },
   assistantTimestamp: {
-    color: '#9E9AA9',
+    color: darkThemeColors.textSecondary,
     opacity: 0.85,
   },
   actionStrip: {
     flexDirection: 'row',
-    backgroundColor: '#171224',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -730,7 +718,7 @@ const styles = StyleSheet.create({
   },
   actionLabel: {
     fontSize: 11,
-    color: '#CBD5E1',
+    color: darkThemeColors.textPrimary,
     fontWeight: '600',
     marginLeft: 4,
   },
@@ -750,6 +738,6 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: '#C084FC',
+    backgroundColor: darkThemeColors.surfaceHover,
   },
 });

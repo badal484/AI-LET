@@ -1,15 +1,12 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
-  Image,
   StyleSheet,
   RefreshControl,
   StatusBar,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
@@ -17,96 +14,118 @@ import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { DiscoveryApi } from '../../services/api/discoveryApi.js';
 import type { RootStackParamList } from '../../navigation/types.js';
-import { Skeleton, ErrorState } from '../../components/common/index.js';
-import { activeSectionAt, chipLabelFor } from '../../utils/sectionSpy.js';
-import { getCategoryOrbImage } from '../../utils/categoryIcons.js';
-import type {
-  CharacterCatalogItem,
-  HomeFeedSection,
-} from '@ai-companion/types';
+import {
+  Skeleton,
+  ErrorState,
+  Button,
+  Chip,
+  ChipRow,
+  CoinPill,
+  OnlineDot,
+  RoundButton,
+} from '../../components/common/index.js';
+import { chipLabelFor } from '../../utils/sectionSpy.js';
+import type { CharacterCatalogItem, HomeFeedSection } from '@ai-companion/types';
 import { PressableScale } from '../../components/common/PressableScale.js';
 import { BottomFade } from '../../components/common/BottomFade.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { useBillingStore } from '../../stores/billingStore.js';
+import { useAuthStore } from '../../stores/authStore.js';
 import { FadeIn } from '../../components/common/FadeIn.js';
 import { AGE_BLUR_RADIUS, AgeRestrictedBadge, ageRestricted, openIfAllowed } from '../../components/common/AgeRestricted.js';
-import { ContinueChatCard } from '../../components/home/ContinueChatCard.js';
+import { RecentChatsRow, greetingFor, useRecentChats } from '../../components/home/ContinueChatCard.js';
 import { FallbackImage } from '../../components/common/FallbackImage.js';
 import { thumb, prefetchImages } from '../../utils/thumb.js';
+import { darkThemeColors as C, layout, radius, typography } from '../../theme/index.js';
 
-const CARD_WIDTH = 148;
-const CARD_HEIGHT = 210;
-const SNAP_INTERVAL = CARD_WIDTH + 10;
+const GRID_GAP = 10;
 
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 
+/** Section titles without their emoji ("💕 Love & Romance" → "Love & Romance"). */
+const cleanTitle = (raw: string) =>
+  raw
+    .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Emoji_Component}|\p{Emoji}/gu, '')
+    .replace(/[\u{FE00}-\u{FE0F}]/gu, '')
+    .trim();
+
+const dayOfYear = () => {
+  const now = new Date();
+  return Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86_400_000);
+};
+
+/**
+ * Home: who you already talk to (a row of faces), one big pick for today, then one category at a time in a
+ * two-column grid (the chips switch it). Same feed, same order rules as before.
+ */
 export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const navigation = useNavigation<NavigationProp>();
-  // The chip for the section being read (null = "All"); follows the scroll, and a tap jumps there.
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
-  // The coin pill shows their real balance and opens the coin store.
   const coins = useBillingStore((st) => st.creditWallet?.availableBalance ?? 0);
   const loadBilling = useBillingStore((st) => st.loadBillingState);
   useEffect(() => {
     void loadBilling().catch(() => undefined);
   }, [loadBilling]);
   const [coinStoreOpen, setCoinStoreOpen] = useState(false);
-  const feedScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const chipBarRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const sectionY = useRef<Record<string, number>>({});
-  const chipX = useRef<Record<string, number>>({});
-  // While a chip tap is scrolling the page, don't let the passing sections flicker the chips.
-  const jumpingUntil = useRef(0);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const displayName = useAuthStore((s) => s.user?.profile?.displayName ?? null);
+  const firstName = displayName?.trim().split(/\s+/)[0] || null;
+  const recentChats = useRecentChats();
 
   const { data: homeFeed, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ['discovery', 'home'],
     queryFn: () => DiscoveryApi.getHomeFeed(false),
   });
 
-  // Automatically prime the image disk cache with the top character photos
+  const contentWidth = Math.min(width, 720);
+  const cardWidth = Math.floor((contentWidth - layout.gutter * 2 - GRID_GAP) / 2);
+  const cardHeight = Math.round(cardWidth * 1.32);
+
+  // Prime the image cache with the top character photos.
   useEffect(() => {
     if (homeFeed?.sections) {
       const urls: string[] = [];
       for (const section of homeFeed.sections) {
-        if (section.items) {
-          for (const item of section.items) {
-            const it = item as { coverImageUrl?: string; avatarUrl?: string };
-            if (it.coverImageUrl) urls.push(it.coverImageUrl);
-            if (it.avatarUrl) urls.push(it.avatarUrl);
-          }
+        for (const item of section.items ?? []) {
+          const it = item as { coverImageUrl?: string; avatarUrl?: string };
+          if (it.coverImageUrl) urls.push(it.coverImageUrl);
+          if (it.avatarUrl) urls.push(it.avatarUrl);
         }
       }
-      prefetchImages(urls.slice(0, 20), CARD_WIDTH);
+      prefetchImages(urls.slice(0, 20), cardWidth);
     }
-  }, [homeFeed]);
+  }, [homeFeed, cardWidth]);
 
   const handleOpenCharacter = (char: CharacterCatalogItem) => {
-    navigation.navigate('CharacterDetail', {
+    navigation.navigate('CharacterDetail', { characterId: char.id, characterSlug: char.slug });
+  };
+
+  const handleSayHi = (char: CharacterCatalogItem) => {
+    const existing = recentChats.find((c) => c.character.id === char.id);
+    navigation.navigate('Chat', {
       characterId: char.id,
+      conversationId: existing?.id,
+      characterName: char.name,
+      characterAvatarUrl: char.avatarUrl ?? undefined,
       characterSlug: char.slug,
     });
   };
 
   const handleOpenCategory = (categorySlug: string, categoryName?: string) => {
-    navigation.navigate('CategoryBrowser', {
-      categorySlug,
-      categoryName: categoryName || categorySlug,
-    });
+    navigation.navigate('CategoryBrowser', { categorySlug, categoryName: categoryName || categorySlug });
   };
 
-  const handleOpenWallet = () => setCoinStoreOpen(true);
-
-  // Every category row, in order (the chips mirror these).
-  const sections = useMemo(() => {
-    if (!homeFeed?.sections) return [];
+  // Every category, in order (the chips mirror these).
+  const { sections } = useMemo(() => {
+    if (!homeFeed?.sections) return { sections: [] as HomeFeedSection[], isTeen: false };
     const list = homeFeed.sections.filter(
       (section: HomeFeedSection) =>
         section.sectionKey !== 'CATEGORIES' && section.sectionKey !== 'CONTINUE' && (section.items?.length ?? 0) > 0,
     );
     // Under 18 (the server marks romance characters ageRestricted): Learn & Earn first, Love & Romance third —
     // still shown (blurred, "18+ only"), just not the first thing (owner's decision, 19 Oct 2026).
-    const isTeen = list.some((section) => (section.items ?? []).some((item: { ageRestricted?: boolean }) => item.ageRestricted));
+    const teen = list.some((section) => (section.items ?? []).some((item: { ageRestricted?: boolean }) => item.ageRestricted));
     const TEEN_ORDER: Record<string, number> = { 'learn-earn': 1, astrology: 2, love: 3 };
     const ORDER: Record<string, number> = {
       love: 1,
@@ -119,107 +138,58 @@ export const HomeScreen: React.FC = () => {
       professionals: 8,
       neighbours: 9,
     };
-    return list.sort((a, b) => {
+    const sorted = list.sort((a, b) => {
       const slugA = (a.id || '').replace('section_cat_', '').toLowerCase();
       const slugB = (b.id || '').replace('section_cat_', '').toLowerCase();
-      const orderA = (isTeen ? TEEN_ORDER[slugA] : undefined) ?? ORDER[slugA] ?? 99;
-      const orderB = (isTeen ? TEEN_ORDER[slugB] : undefined) ?? ORDER[slugB] ?? 99;
+      const orderA = (teen ? TEEN_ORDER[slugA] : undefined) ?? ORDER[slugA] ?? 99;
+      const orderB = (teen ? TEEN_ORDER[slugB] : undefined) ?? ORDER[slugB] ?? 99;
       return orderA - orderB;
     });
+    return { sections: sorted, isTeen: teen };
   }, [homeFeed]);
 
-  const chips = useMemo(
-    () => [{ id: null as string | null, label: 'All' }, ...sections.map((section: HomeFeedSection) => ({ id: section.id, label: chipLabelFor(section) }))],
-    [sections],
-  );
+  const active = sections.find((s) => s.id === activeSectionId) ?? sections[0];
 
-  // Keep the active chip visible in the chip bar.
-  useEffect(() => {
-    const key = activeSectionId ?? 'all';
-    const x = chipX.current[key];
-    if (x !== undefined) {
-      const isLast = key === chips[chips.length - 1]?.id;
-      if (isLast) {
-        chipBarRef.current?.scrollToEnd({ animated: true });
-      } else {
-        chipBarRef.current?.scrollTo({ x: Math.max(0, x - 30), animated: true });
-      }
-    }
-  }, [activeSectionId, chips]);
+  // Today's pick: a featured character they haven't talked to yet (changes daily), never an 18+ one.
+  const pick = useMemo(() => {
+    const talked = new Set(recentChats.map((c) => c.character.id));
+    const all = sections.flatMap((s) => (s.items ?? []) as CharacterCatalogItem[]).filter((c) => !ageRestricted(c));
+    const seen = new Set<string>();
+    const unique = all.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
+    const fresh = unique.filter((c) => !talked.has(c.id));
+    const pool = fresh.filter((c) => c.isFeatured).length ? fresh.filter((c) => c.isFeatured) : fresh.length ? fresh : unique;
+    return pool.length ? pool[dayOfYear() % pool.length] : undefined;
+  }, [sections, recentChats]);
 
-  const handleFeedScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (Date.now() < jumpingUntil.current) return;
-    const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
-    const y = contentOffset.y;
-    // Only the true end of the page counts as "the last row" (a loose margin lit up Neighbours while
-    // Professionals was still being read, and switching back and forth made the chips flicker).
-    const atEnd = y > 20 && y + layoutMeasurement.height >= contentSize.height - 48;
-    const next = activeSectionAt(
-      Object.entries(sectionY.current).map(([id, top]) => ({ id, y: top })),
-      y,
-      80,
-      atEnd,
-    );
-    const resolved = y < 20 ? null : next;
-    if (resolved !== activeSectionId) setActiveSectionId(resolved);
-  };
-
-  const handleChipPress = (id: string | null) => {
-    setActiveSectionId(id);
-    jumpingUntil.current = Date.now() + 700;
-    const y = id ? Math.max(0, (sectionY.current[id] ?? 0) - 8) : 0;
-    feedScrollRef.current?.scrollTo({ y, animated: true });
-  };
-
-  // The same header in every state, so nothing jumps when the feed arrives.
-  const topBar = (
-    <View style={styles.topBar}>
-      <View style={styles.topBarInner}>
-        <View style={styles.logoRow}>
-          <Text style={styles.logoLo}>Love</Text>
-          <Text style={styles.logoVira}>ek</Text>
-        </View>
-
-        <TouchableOpacity style={styles.walletPill} activeOpacity={0.8} onPress={handleOpenWallet}>
-          <Text style={styles.coinIcon}>🪙</Text>
-          <Text style={styles.coinBalance}>{coins.toLocaleString('en-IN')}</Text>
-          <Text style={styles.coinPlus}>+</Text>
-        </TouchableOpacity>
+  const header = (
+    <View style={styles.header}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.greeting}>{greetingFor(new Date().getHours())}</Text>
+        <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
+          {firstName ?? 'Loveek'}
+        </Text>
       </View>
+      <RoundButton icon="search" label="Search" onPress={() => navigation.navigate('Search')} />
+      <CoinPill coins={coins} onPress={() => setCoinStoreOpen(true)} />
     </View>
   );
 
   if (isLoading && !homeFeed) {
-    // Bones in the shape of the real page: chips, greeting, the continue card, then rows of portrait cards.
     return (
-      <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
-        {topBar}
-        <View style={styles.filterBarContainer}>
-          <View style={[styles.filterChipsScroll, { flexDirection: 'row', gap: 8 }]}>
-            {[88, 104, 132, 112].map((w) => (
-              <Skeleton key={w} width={w} height={44} borderRadius={22} />
+      <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
+        {header}
+        <View style={styles.skeletonWrap}>
+          <Skeleton height={300} borderRadius={radius.xxl} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[72, 96, 120, 84].map((w) => (
+              <Skeleton key={w} width={w} height={36} borderRadius={18} />
             ))}
           </View>
-        </View>
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} scrollEnabled={false} showsVerticalScrollIndicator={false}>
-          <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14, gap: 12 }}>
-            <Skeleton width={210} height={22} borderRadius={8} />
-            <Skeleton height={76} borderRadius={20} />
+          <View style={{ flexDirection: 'row', gap: GRID_GAP }}>
+            <Skeleton width={cardWidth} height={cardHeight} borderRadius={radius.xl} />
+            <Skeleton width={cardWidth} height={cardHeight} borderRadius={radius.xl} />
           </View>
-          {[0, 1].map((row) => (
-            <View key={row} style={{ paddingHorizontal: 16, marginBottom: 22 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                <Skeleton width={30} height={30} circle />
-                <Skeleton width={row === 0 ? 170 : 120} height={20} borderRadius={8} />
-              </View>
-              <View style={{ flexDirection: 'row', gap: 10 }}>
-                {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} width={CARD_WIDTH} height={CARD_HEIGHT} borderRadius={16} />
-                ))}
-              </View>
-            </View>
-          ))}
-        </ScrollView>
+        </View>
       </View>
     );
   }
@@ -227,88 +197,147 @@ export const HomeScreen: React.FC = () => {
   if (isError && !homeFeed) {
     return (
       <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-        <ErrorState
-          type="network"
-          title="Unable to load feed"
-          message="Please check your connection."
-          onRetry={() => refetch()}
-        />
+        <ErrorState type="network" title="Unable to load feed" message="Please check your connection." onRetry={() => refetch()} />
       </View>
     );
   }
 
+  const items: CharacterCatalogItem[] = (active?.items ?? []) as CharacterCatalogItem[];
+  const activeSlug = (active?.id || '').replace('section_cat_', '');
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 4 }]}>
       <StatusBar barStyle="light-content" />
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + layout.tabBarClearance }]}
+        showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[3]}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={C.textPrimary} />}
+      >
+        {header}
+        <View>
+          <RecentChatsRow chats={recentChats} />
+        </View>
 
-      {/* 1. Header */}
-      {topBar}
-
-      {/* 2. Simple Clean Filter Chips */}
-      <View style={styles.filterBarContainer}>
-        <ScrollView
-          ref={chipBarRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterChipsScroll}
-        >
-          {chips.map((chip) => {
-            const isSelected = activeSectionId === chip.id;
-            const orbImage = getCategoryOrbImage(chip.id);
-            return (
-              <TouchableOpacity
-                key={chip.id ?? 'all'}
-                style={[styles.filterChip, isSelected && styles.filterChipActive]}
-                activeOpacity={0.8}
-                onLayout={(e) => {
-                  chipX.current[chip.id ?? 'all'] = e.nativeEvent.layout.x;
-                }}
-                onPress={() => handleChipPress(chip.id)}
-              >
-                <View style={[styles.orbImageContainer, isSelected && styles.orbImageContainerActive]}>
-                  <Image source={orbImage} style={styles.orbImage} resizeMode="cover" fadeDuration={0} />
+        {/* Today's pick: one big card you can chat from right away. */}
+        {pick ? (
+          <FadeIn index={0}>
+            <PressableScale
+              style={[styles.pick, { height: Math.min(contentWidth * 0.95, 400) }]}
+              scaleTo={0.985}
+              onPress={() => handleOpenCharacter(pick)}
+              accessibilityRole="button"
+              accessibilityLabel={`Picked for you: ${pick.name}. Open profile`}
+            >
+              <FallbackImage
+                uris={[thumb(pick.coverImageUrl, Math.round(contentWidth)), thumb(pick.avatarUrl, Math.round(contentWidth))]}
+                name={pick.name}
+                style={StyleSheet.absoluteFill}
+                fadeDuration={150}
+              />
+              <BottomFade height={260} />
+              <View style={styles.pickBody}>
+                <Text style={styles.pickKicker}>Picked for you</Text>
+                <View style={styles.pickNameRow}>
+                  <Text style={styles.pickName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {pick.name}
+                  </Text>
+                  <OnlineDot size={9} />
                 </View>
-                <Text style={[styles.filterChipText, isSelected && styles.filterChipTextActive]}>
-                  {chip.label}
-                </Text>
-              </TouchableOpacity>
+                {pick.tagline ? (
+                  <Text style={styles.pickTagline} numberOfLines={2}>
+                    {pick.tagline}
+                  </Text>
+                ) : null}
+                <View style={styles.pickActions}>
+                  <Button label="Say hi" size="sm" onPress={() => handleSayHi(pick)} style={styles.pickBtn} />
+                  <Button label="Profile" size="sm" variant="secondary" onPress={() => handleOpenCharacter(pick)} style={styles.pickBtnGhost} />
+                </View>
+              </View>
+            </PressableScale>
+          </FadeIn>
+        ) : (
+          <View />
+        )}
+
+        {/* Categories: stays pinned while you scroll the grid. */}
+        <View style={styles.chipBar}>
+          <ChipRow>
+            {sections.map((section) => (
+              <Chip
+                key={section.id}
+                label={chipLabelFor(section)}
+                selected={section.id === active?.id}
+                onPress={() => setActiveSectionId(section.id)}
+              />
+            ))}
+          </ChipRow>
+        </View>
+
+        {active ? (
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle} numberOfLines={1}>
+              {cleanTitle(active.title || 'For you')}
+            </Text>
+            <Text
+              style={styles.seeAll}
+              onPress={() => handleOpenCategory(activeSlug, active.title)}
+              accessibilityRole="link"
+            >
+              See all
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={styles.grid}>
+          {items.map((char, i) => {
+            const hashtags = getCharacterHashtags(char);
+            const locked = ageRestricted(char);
+            return (
+              <FadeIn key={`${active?.id}-${char.id}`} index={Math.min(i, 6)}>
+                <PressableScale
+                  style={[styles.card, { width: cardWidth, height: cardHeight }]}
+                  onPress={() => openIfAllowed(char, handleOpenCharacter)}
+                  accessibilityRole="button"
+                  accessibilityLabel={locked ? `${char.name}, 18+ only` : `Open ${char.name}`}
+                >
+                  <FallbackImage
+                    uris={[thumb(char.coverImageUrl, cardWidth), thumb(char.avatarUrl, cardWidth)]}
+                    name={char.name}
+                    style={styles.cardImage}
+                    fadeDuration={150}
+                    blurRadius={locked ? AGE_BLUR_RADIUS : 0}
+                  />
+                  {locked && <AgeRestrictedBadge />}
+                  <BottomFade height={cardHeight * 0.55} />
+                  <View style={styles.cardBottom}>
+                    <View style={styles.nameRow}>
+                      <Text style={styles.cardName} numberOfLines={1} maxFontSizeMultiplier={1.1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                        {char.name}
+                      </Text>
+                      <OnlineDot size={6} />
+                    </View>
+                    <Text style={styles.cardTags} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                      {hashtags.join(' · ')}
+                    </Text>
+                  </View>
+                </PressableScale>
+              </FadeIn>
             );
           })}
-        </ScrollView>
-      </View>
+        </View>
 
-      {/* 3. Feed with Clean Horizontal Rows */}
-      <ScrollView
-        ref={feedScrollRef}
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom + 80, 100) }]}
-        showsVerticalScrollIndicator={false}
-        onScroll={handleFeedScroll}
-        // Re-check where the page came to rest: the last throttled scroll event can arrive just
-        // before the very bottom, which left the previous row's chip highlighted.
-        onMomentumScrollEnd={handleFeedScroll}
-        onScrollEndDrag={handleFeedScroll}
-        scrollEventThrottle={32}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
-            tintColor="#E02494"
-          />
-        }
-      >
-        <ContinueChatCard />
-
-        {sections.map((section: HomeFeedSection, i: number) => (
-          <View
-            key={section.id}
-            onLayout={(e) => {
-              sectionY.current[section.id] = e.nativeEvent.layout.y;
-            }}
-          >
-            <FadeIn index={i}>{renderSection(section, handleOpenCharacter, handleOpenCategory)}</FadeIn>
+        {active && items.length >= 4 ? (
+          <View style={styles.more}>
+            <Button
+              label={`See all in ${chipLabelFor(active)}`}
+              variant="secondary"
+              onPress={() => handleOpenCategory(activeSlug, active.title)}
+              fullWidth
+            />
           </View>
-        ))}
+        ) : null}
 
         {sections.length === 0 && !isLoading && (
           <View style={styles.emptyContainer}>
@@ -321,10 +350,6 @@ export const HomeScreen: React.FC = () => {
     </View>
   );
 };
-
-// ---------------------------------------------------------------------------
-// Clean Minimalist Section Renderer
-// ---------------------------------------------------------------------------
 
 function getCharacterHashtags(char: CharacterCatalogItem): string[] {
   const name = (char.name || '').toLowerCase();
@@ -403,362 +428,71 @@ function getCharacterHashtags(char: CharacterCatalogItem): string[] {
   return ['#love', '#ai'];
 }
 
-function renderSection(
-  section: HomeFeedSection,
-  onOpen: (char: CharacterCatalogItem) => void,
-  onOpenCategory: (slug: string, name?: string) => void,
-) {
-  const items: CharacterCatalogItem[] = section.items || [];
-  if (items.length === 0) return null;
-
-  const categorySlug = (section.id || '').replace('section_cat_', '');
-  const orbImage = getCategoryOrbImage(categorySlug);
-  const rawTitle = section.title || 'For you';
-  const cleanTitle = rawTitle
-    .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Emoji_Component}|\p{Emoji}/gu, '')
-    .replace(/[\u{FE00}-\u{FE0F}]/gu, '')
-    .trim();
-
-  return (
-    <View key={section.id} style={styles.sectionContainer}>
-      {/* Clean Header with 3D Orb Icon */}
-      <TouchableOpacity
-        style={styles.sectionHeaderRow}
-        activeOpacity={0.75}
-        onPress={() => onOpenCategory(categorySlug, section.title)}
-      >
-        <View style={styles.sectionTitleRow}>
-          <View style={styles.sectionOrbContainer}>
-            <Image source={orbImage} style={styles.sectionOrbImage} resizeMode="cover" fadeDuration={0} />
-          </View>
-          <Text style={styles.sectionTitle}>{cleanTitle}</Text>
-        </View>
-        <Text style={styles.seeAllText}>See all ›</Text>
-      </TouchableOpacity>
-
-      {/* Horizontal Clean Snappy Carousel */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        decelerationRate="fast"
-        snapToInterval={SNAP_INTERVAL}
-        removeClippedSubviews={true}
-        contentContainerStyle={styles.carouselScrollContent}
-      >
-        {items.map((char) => {
-          const hashtags = getCharacterHashtags(char);
-
-          return (
-            <PressableScale
-              key={char.id}
-              style={styles.cardContainer}
-              onPress={() => openIfAllowed(char, onOpen)}
-              accessibilityRole="button"
-              accessibilityLabel={ageRestricted(char) ? `${char.name}, 18+ only` : `Open ${char.name}`}
-            >
-              {/* Full Bleed Image (blurred for a romance character when they're under 18) */}
-              <FallbackImage
-                uris={[thumb(char.coverImageUrl, CARD_WIDTH), thumb(char.avatarUrl, CARD_WIDTH)]}
-                name={char.name}
-                style={styles.cardImage}
-                fadeDuration={150}
-                blurRadius={ageRestricted(char) ? AGE_BLUR_RADIUS : 0}
-              />
-              {ageRestricted(char) && <AgeRestrictedBadge />}
-
-              {/* A real gradient over the photo's lower part, then the name and tags on top of it. */}
-              <BottomFade height={CARD_HEIGHT * 0.55} />
-              <View style={styles.cardBottomOverlay}>
-                <View style={styles.nameRow}>
-                  {/* The card is a fixed size: big phone fonts grow this text only a little, and a long name shrinks to fit. */}
-                  <Text style={styles.cardName} numberOfLines={1} maxFontSizeMultiplier={1.1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                    {char.name}
-                  </Text>
-                  <View style={styles.onlineDot} />
-                </View>
-
-                <View style={styles.tagRow}>
-                  {hashtags.map((tag, idx) => (
-                    <View key={idx} style={styles.hashtagPill}>
-                      <Text style={styles.cardHashtag} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.1}>
-                        {tag}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </PressableScale>
-          );
-        })}
-      </ScrollView>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Clean, Minimalist Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0B0614',
+  container: { flex: 1, backgroundColor: C.background },
+  scrollView: { flex: 1 },
+  scrollContent: { maxWidth: 720, width: '100%', alignSelf: 'center' },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: layout.gutter,
+    paddingTop: 6,
+    paddingBottom: 14,
   },
-  // Top Header Bar
-  topBar: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  greeting: { ...typography.footnote, color: C.textSecondary },
+  name: { ...typography.title, fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.textPrimary },
+
+  skeletonWrap: { paddingHorizontal: layout.gutter, gap: 16, marginTop: 8 },
+
+  pick: {
+    marginHorizontal: layout.gutter,
+    marginTop: 14,
+    borderRadius: radius.xxl,
+    overflow: 'hidden',
+    backgroundColor: C.surfaceElevated,
   },
-  topBarInner: {
+  pickBody: { position: 'absolute', left: 18, right: 18, bottom: 18 },
+  pickKicker: { ...typography.caption, color: C.textSecondary },
+  pickNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  pickName: { ...typography.display, fontSize: 28, lineHeight: 34, color: C.textPrimary, flexShrink: 1 },
+  pickTagline: { ...typography.footnote, fontSize: 14, color: C.textSecondary, marginTop: 4 },
+  pickActions: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  pickBtn: { paddingHorizontal: 22 },
+  pickBtnGhost: { backgroundColor: 'rgba(0,0,0,0.35)', borderColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 18 },
+
+  chipBar: { backgroundColor: C.background, paddingTop: 18, paddingBottom: 10 },
+  sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    maxWidth: 900,
-    width: '100%',
-    alignSelf: 'center',
+    paddingHorizontal: layout.gutter,
+    paddingTop: 4,
+    paddingBottom: 12,
   },
-  logoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoText: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  logoLo: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#FF6584',
-    letterSpacing: -0.3,
-  },
-  logoVira: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#C084FC',
-    letterSpacing: -0.3,
-  },
-  walletPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#170E25',
-    borderWidth: 1,
-    borderColor: '#2D1A45',
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    gap: 5,
-  },
-  coinIcon: {
-    fontSize: 14,
-  },
-  coinText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  coinBalance: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  coinPlus: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    marginLeft: 1,
-  },
+  sectionTitle: { ...typography.headline, fontSize: 19, lineHeight: 24, fontWeight: '700', color: C.textPrimary, flexShrink: 1 },
+  seeAll: { fontSize: 14, fontWeight: '600', color: C.textSecondary, paddingVertical: 4, paddingLeft: 12 },
 
-  // Filter Chips
-  filterBarContainer: {
-    paddingVertical: 6,
-    maxWidth: 900,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  filterChipsScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-    alignItems: 'center',
-  },
-  filterChip: {
-    height: 42,
-    backgroundColor: '#0F0918',
-    borderRadius: 14,
-    paddingLeft: 7,
-    paddingRight: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#292136',
-    gap: 8,
-  },
-  filterChipActive: {
-    backgroundColor: '#180B26',
-    borderColor: '#E639B5',
-    borderWidth: 2,
-  },
-  orbImageContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#000000',
-  },
-  orbImageContainerActive: {
-    borderWidth: 0,
-  },
-  orbImage: {
-    width: '100%',
-    height: '100%',
-    transform: [{ scale: 1.15 }],
-  },
-  filterChipText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#FFFFFF',
-    letterSpacing: -0.1,
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-
-  // Scroll Content
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    maxWidth: 900,
-    width: '100%',
-    alignSelf: 'center',
-  },
-
-  // Section
-  sectionContainer: {
-    marginTop: 20,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    marginBottom: 10,
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionOrbContainer: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: '#000000',
-  },
-  sectionOrbImage: {
-    width: '100%',
-    height: '100%',
-    transform: [{ scale: 1.15 }],
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  seeAllText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#C084FC',
-  },
-
-  // Carousel Cards
-  carouselScrollContent: {
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  cardContainer: {
-    width: CARD_WIDTH,
-    height: CARD_HEIGHT,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#160E25',
-    position: 'relative',
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-  },
-  cardBottomOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 10,
-    paddingBottom: 11,
-    paddingTop: 24,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP, paddingHorizontal: layout.gutter },
+  card: { borderRadius: radius.xl, overflow: 'hidden', backgroundColor: C.surfaceElevated },
+  cardImage: { width: '100%', height: '100%' },
+  cardBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingBottom: 12 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   cardName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: C.textPrimary,
     flexShrink: 1,
-    textShadowColor: 'rgba(0,0,0,0.45)',
+    textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-  onlineDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-  },
-  // Tags wrap to a second line instead of being cut ("#posses…"); never more than two.
-  tagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 4,
-    marginTop: 5,
-  },
-  hashtagPill: {
-    backgroundColor: 'rgba(168, 85, 247, 0.22)',
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-    borderColor: 'rgba(192, 132, 252, 0.35)',
-  },
-  cardHashtag: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#F3E8FF',
-    letterSpacing: -0.1,
-  },
+  cardTags: { fontSize: 11.5, color: C.textSecondary, marginTop: 3 },
+  more: { paddingHorizontal: layout.gutter, marginTop: 18 },
 
-  // Empty State
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 20,
-  },
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: '#9CA3AF',
-  },
+  emptyContainer: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60, paddingHorizontal: 20 },
+  emptyTitle: { ...typography.headline, color: C.textPrimary, marginBottom: 6 },
+  emptySubtitle: { ...typography.footnote, color: C.textSecondary },
 });

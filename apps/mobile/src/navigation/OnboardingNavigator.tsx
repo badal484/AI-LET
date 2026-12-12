@@ -2,6 +2,7 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { LanguageSelectScreen } from '../screens/onboarding/LanguageSelectScreen.js';
 
+import { darkThemeColors } from '../theme/index.js';
 export type OnboardingStackParamList = {
   Welcome: undefined;
   LanguageSelect: undefined;
@@ -20,7 +21,7 @@ export const OnboardingNavigator: React.FC = () => {
         headerShown: false,
         // Native Android/iOS transitions (smooth, swipe back), same as system apps.
         animation: 'ios_from_right',
-        contentStyle: { backgroundColor: '#090A0F' },
+        contentStyle: { backgroundColor: darkThemeColors.background },
       }}
       initialRouteName="LanguageSelect"
     >

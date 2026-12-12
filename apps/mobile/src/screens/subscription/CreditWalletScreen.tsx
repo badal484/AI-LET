@@ -165,7 +165,7 @@ export const CreditWalletScreen: React.FC = () => {
               disabled={isRedeeming}
             >
               {isRedeeming ? (
-                <ActivityIndicator color="#ffffff" size="small" />
+                <ActivityIndicator color={darkThemeColors.accentText} size="small" />
               ) : (
                 <Text style={styles.redeemButtonText}>Apply</Text>
               )}
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
+    borderColor: darkThemeColors.borderStrong,
     marginBottom: spacing.lg,
   },
   balanceLabel: {
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   redeemButtonText: {
-    color: '#ffffff',
+    color: darkThemeColors.accentText,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   },
   packCardSelected: {
     borderColor: darkThemeColors.accent,
-    backgroundColor: 'rgba(99, 102, 241, 0.05)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   packBadge: {
     position: 'absolute',
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 8,
   },
   packBadgeText: {
-    color: '#ffffff',
+    color: darkThemeColors.accentText,
     fontSize: 8,
     fontWeight: '800',
   },

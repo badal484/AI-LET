@@ -22,6 +22,7 @@ import { CreateCharacterScreen } from '../screens/creator/CreateCharacterScreen.
 import { HelpScreen } from '../screens/help/HelpScreen.js';
 import type { RootStackParamList } from './types.js';
 
+import { darkThemeColors } from '../theme/index.js';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export const RootNavigator: React.FC = () => {
@@ -31,7 +32,7 @@ export const RootNavigator: React.FC = () => {
         headerShown: false,
         // Native Android/iOS transitions (smooth, swipe back), same as system apps.
         animation: 'ios_from_right',
-        contentStyle: { backgroundColor: '#090A0F' },
+        contentStyle: { backgroundColor: darkThemeColors.background },
       }}
       initialRouteName="MainTabs"
     >

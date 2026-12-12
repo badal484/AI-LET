@@ -140,7 +140,7 @@ export const CreatorProfileScreen: React.FC = () => {
           {profile.verificationStatus === 'VERIFIED' && (
             <Badge
               label="Verified"
-              icon={<Icon name="check" size={10} color="#000000" />}
+              icon={<Icon name="check" size={10} color={darkThemeColors.accentText} />}
               variant="verified"
               size="sm"
             />
@@ -148,7 +148,7 @@ export const CreatorProfileScreen: React.FC = () => {
           {profile.verificationStatus === 'PARTNER' && (
             <Badge
               label="Partner"
-              icon={<Icon name="star" size={10} color="#000000" />}
+              icon={<Icon name="star" size={10} color={darkThemeColors.accentText} />}
               variant="partner"
               size="sm"
             />

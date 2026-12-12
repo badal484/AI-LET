@@ -20,28 +20,51 @@ import { ConversationApi } from '../../services/api/conversationApi.js';
 import type { ConversationSummary } from '@ai-companion/types';
 import type { RootStackParamList } from '../../navigation/types.js';
 import {
-  Avatar,
   Skeleton,
   EmptyState,
   Icon,
   PressableScale,
+  Chip,
+  ChipRow,
+  ScreenHeader,
 } from '../../components/common/index.js';
+import { SwipeRow } from '../../components/common/SwipeRow.js';
+import { FallbackImage } from '../../components/common/FallbackImage.js';
+import { AppAlert } from '../../components/common/AppDialog.js';
+import { thumb } from '../../utils/thumb.js';
+import { darkThemeColors as C, layout, typography } from '../../theme/index.js';
 import { FadeIn } from '../../components/common/FadeIn.js';
 
 import { ApiClient } from '../../services/api/client.js';
 import { SecureAuthStorage } from '../../services/auth/SecureAuthStorage.js';
 import { chatListTime } from '../../utils/chatDates.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
 import { ToastService } from '../../components/common/Toast.js';
 import { prefetchImages } from '../../utils/thumb.js';
 
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 
+const CATEGORY_LABELS: Record<string, string> = {
+  love: 'Love',
+  romance: 'Love',
+  astrology: 'Astrology',
+  'learn-earn': 'Learn & Earn',
+  learn_earn: 'Learn & Earn',
+  friendship: 'Friends',
+  friends: 'Friends',
+  health: 'Health',
+  coaching: 'Coaching',
+  wisdom: 'Mentors',
+  professionals: 'Pros',
+  neighbours: 'Neighbours',
+};
+const categoryLabel = (slug: string) =>
+  CATEGORY_LABELS[slug] ?? slug.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
 export const ConversationsScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchActive, setIsSearchActive] = useState(false);
+  const [filter, setFilter] = useState<string>('all');
   const [actionSheetItem, setActionSheetItem] = useState<ConversationSummary | null>(null);
 
   const handleChatActions = (item: ConversationSummary) => {
@@ -86,6 +109,12 @@ export const ConversationsScreen: React.FC = () => {
       });
     }
   };
+
+  const confirmDelete = (item: ConversationSummary) =>
+    AppAlert.alert(`Delete your chat with ${item.character.name}?`, 'The messages are removed from this chat.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => void executeDeleteChat(item) },
+    ]);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['conversations', 'list'],
@@ -145,7 +174,12 @@ export const ConversationsScreen: React.FC = () => {
     }
   }, [listItems]);
 
+  const categories = Array.from(new Set(listItems.map(i => (i.character.category || '').toLowerCase()).filter(Boolean)));
+  const unreadTotal = listItems.filter(i => i.unreadCount > 0).length;
+
   const filteredItems = listItems.filter(item => {
+    if (filter === 'unread' && !(item.unreadCount > 0)) return false;
+    if (filter !== 'all' && filter !== 'unread' && (item.character.category || '').toLowerCase() !== filter) return false;
     if (!searchQuery.trim()) return true;
     const nameMatch = item.character.name.toLowerCase().includes(searchQuery.toLowerCase());
     const snippetMatch = (item.lastMessageSnippet || '')
@@ -199,112 +233,84 @@ export const ConversationsScreen: React.FC = () => {
 
     return (
       <FadeIn index={index}>
-        <PressableScale
-          style={styles.itemContainer}
-          scaleTo={0.985}
-          onPressIn={() => prefetchConversation(item)}
-          onPress={() => handleOpenConversation(item)}
-          onLongPress={() => handleChatActions(item)}
-          accessibilityRole="button"
-          accessibilityLabel={`Chat with ${item.character.name}${hasUnread ? `, ${item.unreadCount} unread` : ''}: ${item.lastMessageSnippet || ''}`}
-          accessibilityHint="Long press for more options"
-        >
-          <Avatar
-            uri={item.character.avatarUrl}
-            name={item.character.name}
-            size="lg"
-            style={styles.avatarStyle}
-          />
+        <SwipeRow actionLabel="Delete" onAction={() => confirmDelete(item)}>
+          <PressableScale
+            style={styles.itemContainer}
+            scaleTo={0.985}
+            onPressIn={() => prefetchConversation(item)}
+            onPress={() => handleOpenConversation(item)}
+            onLongPress={() => handleChatActions(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${item.character.name}${hasUnread ? `, ${item.unreadCount} unread` : ''}: ${item.lastMessageSnippet || ''}`}
+            accessibilityHint="Swipe left to delete, long press for more options"
+          >
+            <FallbackImage uris={[thumb(item.character.avatarUrl, 56)]} name={item.character.name} style={styles.avatar} />
 
-          <View style={styles.contentContainer}>
-            <View style={styles.topRow}>
-              <Text
-                style={[styles.characterName, hasUnread && styles.characterNameUnread]}
-                numberOfLines={1}
-              >
-                {item.character.name}
-              </Text>
-              <Text style={[styles.timestamp, hasUnread && styles.timestampUnread]}>
-                {timeDisplay}
-              </Text>
-            </View>
+            <View style={styles.contentContainer}>
+              <View style={styles.topRow}>
+                <Text style={[styles.characterName, hasUnread && styles.characterNameUnread]} numberOfLines={1}>
+                  {item.character.name}
+                </Text>
+                <Text style={[styles.timestamp, hasUnread && styles.timestampUnread]}>{timeDisplay}</Text>
+              </View>
 
-            <View style={styles.bottomRow}>
-              {typingNow[item.id] ? (
-                <Text style={[styles.snippet, styles.snippetTyping]} numberOfLines={1}>
-                  typing…
-                </Text>
-              ) : (
-                <Text style={[styles.snippet, hasUnread && styles.snippetUnread]} numberOfLines={1}>
-                  {(item.lastMessageSnippet || 'Say hi 👋').replace(
-                    /^\[Sent a Gift: (\S+)\s+(.+?)\]?$/u,
-                    '$1 Sent a $2',
-                  )}
-                </Text>
-              )}
-              {hasUnread && (
-                <View style={styles.badgeCircle}>
-                  <Text style={styles.badgeText}>
-                    {item.unreadCount > 99 ? '99+' : item.unreadCount}
+              <View style={styles.bottomRow}>
+                {typingNow[item.id] ? (
+                  <Text style={[styles.snippet, styles.snippetTyping]} numberOfLines={1}>
+                    typing…
                   </Text>
-                </View>
-              )}
+                ) : (
+                  <Text style={[styles.snippet, hasUnread && styles.snippetUnread]} numberOfLines={1}>
+                    {(item.lastMessageSnippet || 'Say hi 👋').replace(/^\[Sent a Gift: (\S+)\s+(.+?)\]?$/u, '$1 Sent a $2')}
+                  </Text>
+                )}
+                {hasUnread && (
+                  <View style={styles.badgeCircle}>
+                    <Text style={styles.badgeText}>{item.unreadCount > 99 ? '99+' : item.unreadCount}</Text>
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
-        </PressableScale>
+          </PressableScale>
+        </SwipeRow>
       </FadeIn>
     );
   };
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill radial colors={[['#A855F7', 0.22], ['#EC4899', 0.05], ['#0B0614', 0]]} />
-      </View>
       <StatusBar barStyle="light-content" />
+      <ScreenHeader title="Chats" />
 
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          {isSearchActive ? (
-            <View style={styles.searchHeaderContainer}>
-              <Icon name="search" size={16} color="#8E8A9F" />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search chats"
-                placeholderTextColor="#7A758B"
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoFocus
-                returnKeyType="search"
-              />
-              <TouchableOpacity
-                style={styles.closeSearchButton}
-                onPress={() => {
-                  setIsSearchActive(false);
-                  setSearchQuery('');
-                }}
-                hitSlop={8}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
+      {listItems.length > 0 && (
+        <>
+          <View style={styles.searchBox}>
+            <Icon name="search" size={16} color={C.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search chats"
+              placeholderTextColor={C.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              accessibilityLabel="Search chats"
+            />
+            {searchQuery ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={10} accessibilityLabel="Clear search">
+                <Icon name="close" size={16} color={C.textSecondary} />
               </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              <Text style={styles.title}>Chats</Text>
-              {listItems.length > 0 && (
-                <TouchableOpacity
-                  style={styles.searchIconButton}
-                  onPress={() => setIsSearchActive(true)}
-                  activeOpacity={0.7}
-                  accessibilityLabel="Search chats"
-                >
-                  <Icon name="search" size={18} color="#FFFFFF" />
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-        </View>
-      </View>
+            ) : null}
+          </View>
+          <ChipRow style={styles.filters}>
+            <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+            <Chip label={unreadTotal ? `Unread · ${unreadTotal}` : 'Unread'} selected={filter === 'unread'} onPress={() => setFilter('unread')} />
+            {categories.length > 1 &&
+              categories.map(cat => (
+                <Chip key={cat} label={categoryLabel(cat)} selected={filter === cat} onPress={() => setFilter(cat)} />
+              ))}
+          </ChipRow>
+        </>
+      )}
 
       {isLoading ? (
         <View style={styles.loadingContainer}>
@@ -331,17 +337,17 @@ export const ConversationsScreen: React.FC = () => {
           maxToRenderPerBatch={10}
           windowSize={9}
           removeClippedSubviews={true}
-          contentContainerStyle={[styles.listContent, { paddingBottom: Math.max(insets.bottom + 80, 100) }]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: insets.bottom + layout.tabBarClearance }]}
           refreshControl={
             <RefreshControl
               refreshing={pulling}
               onRefresh={() => void onPull()}
-              tintColor="#E11D48"
+              tintColor={C.textPrimary}
             />
           }
           ListEmptyComponent={
-            searchQuery.trim() ? (
-              <Text style={styles.noMatch}>No chats match “{searchQuery.trim()}”</Text>
+            searchQuery.trim() || filter !== 'all' ? (
+              <Text style={styles.noMatch}>{searchQuery.trim() ? `No chats match “${searchQuery.trim()}”` : 'Nothing here right now'}</Text>
             ) : (
               <EmptyState
                 icon="chat"
@@ -395,7 +401,7 @@ export const ConversationsScreen: React.FC = () => {
                         executeDeleteChat(item);
                       }}
                     >
-                      <Text style={[styles.simpleRowText, { color: '#F87171' }]}>Delete chat</Text>
+                      <Text style={[styles.simpleRowText, { color: C.danger }]}>Delete chat</Text>
                     </TouchableOpacity>
 
                     <View style={styles.simpleDivider} />
@@ -419,198 +425,68 @@ export const ConversationsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 260 },
-  container: {
-    flex: 1,
-    backgroundColor: '#07060B',
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
-    minHeight: 60,
-  },
-  headerInner: {
+  container: { flex: 1, backgroundColor: C.background },
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    maxWidth: 680,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  title: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.6,
-  },
-  searchIconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#1C1826',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchHeaderContainer: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1C1826',
-    borderRadius: 21,
-    paddingHorizontal: 14,
+    gap: 8,
     height: 44,
+    marginHorizontal: layout.gutter,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.borderSubtle,
   },
-  searchInput: {
-    flex: 1,
-    color: '#FFFFFF',
-    fontSize: 15,
-    marginLeft: 8,
-    paddingVertical: 0,
-  },
-  closeSearchButton: {
-    paddingLeft: 10,
-  },
-  cancelText: {
-    color: '#E11D48',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  listContent: {
-    maxWidth: 680,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  loadingContainer: {
-    padding: 20,
-    maxWidth: 680,
-    width: '100%',
-    alignSelf: 'center',
-  },
+  searchInput: { flex: 1, color: C.textPrimary, fontSize: 15, paddingVertical: 0 },
+  filters: { flexGrow: 0, marginTop: 12, marginBottom: 6 },
+  loadingContainer: { padding: layout.gutter, gap: 12 },
+  listContent: { paddingTop: 4, maxWidth: 720, width: '100%', alignSelf: 'center' },
   itemContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: layout.gutter,
+    paddingVertical: 10,
+    gap: 14,
+    backgroundColor: C.background,
   },
-  avatarStyle: {
-    marginRight: 14,
-  },
-  contentContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignSelf: 'stretch',
-    paddingVertical: 4,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  characterName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    flex: 1,
-    marginRight: 10,
-    letterSpacing: -0.2,
-  },
-  timestamp: {
-    fontSize: 13,
-    color: '#8E8A9F',
-    fontWeight: '400',
-  },
-  characterNameUnread: {
-    fontWeight: '800',
-  },
-  snippetUnread: {
-    color: '#E5E1EE',
-    fontWeight: '600',
-  },
-  noMatch: {
-    color: '#8E8A9F',
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 40,
-  },
-  timestampUnread: {
-    color: '#EC4899',
-    fontWeight: '600',
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  snippet: {
-    fontSize: 14,
-    lineHeight: 19,
-    color: '#9E9AA9',
-    flex: 1,
-    marginRight: 10,
-  },
-  snippetTyping: {
-    color: '#22C55E',
-    fontStyle: 'italic',
-  },
+  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.surfaceElevated },
+  contentContainer: { flex: 1, minWidth: 0 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  characterName: { ...typography.headline, fontSize: 16, flexShrink: 1, color: C.textPrimary },
+  characterNameUnread: { fontWeight: '800' },
+  timestamp: { fontSize: 12, color: C.textMuted },
+  timestampUnread: { color: C.textPrimary, fontWeight: '700' },
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
+  snippet: { flex: 1, fontSize: 14, color: C.textSecondary },
+  snippetUnread: { color: C.textPrimary, fontWeight: '600' },
+  snippetTyping: { color: C.online, fontStyle: 'italic' },
   badgeCircle: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#EC4899',
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     paddingHorizontal: 6,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  // Simple Dark Action Popup Styles
-  simpleBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'center',
+    backgroundColor: C.accent,
     alignItems: 'center',
-    paddingHorizontal: 28,
-  },
-  simpleCard: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: '#161124',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#2D2342',
-    overflow: 'hidden',
-  },
-  simpleTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  simpleRow: {
-    paddingVertical: 16,
-    paddingHorizontal: 20,
     justifyContent: 'center',
   },
-  simpleRowText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#E2E8F0',
+  badgeText: { color: C.accentText, fontSize: 11, fontWeight: '800' },
+  noMatch: { ...typography.footnote, color: C.textSecondary, textAlign: 'center', marginTop: 40 },
+
+  simpleBackdrop: { flex: 1, backgroundColor: C.overlay, justifyContent: 'flex-end' },
+  simpleCard: {
+    backgroundColor: C.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 18,
+    paddingBottom: 28,
+    paddingHorizontal: layout.gutter,
+    borderWidth: 1,
+    borderColor: C.border,
   },
-  simpleDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  simpleCancelText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#94A3B8',
-  },
+  simpleTitle: { ...typography.headline, color: C.textPrimary, textAlign: 'center', marginBottom: 10 },
+  simpleRow: { paddingVertical: 16, alignItems: 'center' },
+  simpleRowText: { fontSize: 16, fontWeight: '600', color: C.textPrimary },
+  simpleDivider: { height: 1, backgroundColor: C.borderSubtle },
+  simpleCancelText: { fontSize: 16, fontWeight: '600', color: C.textSecondary },
 });

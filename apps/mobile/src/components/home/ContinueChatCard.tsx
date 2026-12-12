@@ -1,35 +1,26 @@
 import React, { useCallback } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import type { ConversationSummary } from '@ai-companion/types';
 import { ConversationApi } from '../../services/api/conversationApi.js';
-import { useAuthStore } from '../../stores/authStore.js';
 import type { RootStackParamList } from '../../navigation/types.js';
-import { Avatar } from '../common/Avatar.js';
-import { Icon } from '../common/Icon.js';
+import { FallbackImage } from '../common/FallbackImage.js';
 import { PressableScale } from '../common/PressableScale.js';
-import { chatListTime } from '../../utils/chatDates.js';
+import { thumb } from '../../utils/thumb.js';
+import { darkThemeColors as C, layout } from '../../theme/index.js';
 
-/** "Good evening, Badal" — by the phone's clock; late at night it's "Still up". */
-function greetingFor(hour: number, name: string | null): string {
-  const who = name ? `, ${name}` : '';
-  if (hour >= 23 || hour < 4) return `Still up${who}? 🌙`;
-  if (hour < 12) return `Good morning${who}`;
-  if (hour < 17) return `Good afternoon${who}`;
-  return `Good evening${who}`;
+/** "Good evening" — by the phone's clock; late at night it's "Still up?". */
+export function greetingFor(hour: number): string {
+  if (hour >= 23 || hour < 4) return 'Still up? 🌙';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
-/**
- * Top of Home: a personal greeting and, once they've chatted, a one-tap way back into their latest chat
- * (shares the Chats tab's cached list, so it costs no extra request when that's loaded).
- */
-export const ContinueChatCard: React.FC = () => {
-  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
-  const displayName = useAuthStore((s) => s.user?.profile?.displayName ?? null);
-  const firstName = displayName?.trim().split(/\s+/)[0] || null;
-
+/** The latest chats, newest first (shares the Chats tab's cached list: no extra request once it's loaded). */
+export function useRecentChats(): ConversationSummary[] {
   const { data, refetch } = useQuery({
     queryKey: ['conversations', 'list'],
     queryFn: () => ConversationApi.listConversations({ limit: 50 }),
@@ -41,84 +32,72 @@ export const ContinueChatCard: React.FC = () => {
       void refetch();
     }, [refetch]),
   );
-
-  const latest: ConversationSummary | undefined = (data?.items ?? [])
+  return (data?.items ?? [])
     .filter((c) => c.lastMessageAt && !c.id.startsWith('demo_'))
-    .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''))[0];
+    .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? ''));
+}
 
-  const open = () => {
-    if (!latest) return;
+const SIZE = 60;
+
+/**
+ * Top of Home: the people you already talk to, one tap back into each chat. A white ring means they've
+ * written to you and you haven't read it yet. Shown only once you've chatted with someone.
+ */
+export const RecentChatsRow: React.FC<{ chats: ConversationSummary[] }> = ({ chats }) => {
+  const navigation = useNavigation<StackNavigationProp<RootStackParamList>>();
+  if (chats.length === 0) return null;
+
+  const open = (c: ConversationSummary) =>
     navigation.navigate('Chat', {
-      characterId: latest.character.id,
-      conversationId: latest.id,
-      characterName: latest.character.name,
-      characterAvatarUrl: latest.character.avatarUrl,
+      characterId: c.character.id,
+      conversationId: c.id,
+      characterName: c.character.name,
+      characterAvatarUrl: c.character.avatarUrl,
     });
-  };
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.greeting} accessibilityRole="header">
-        {greetingFor(new Date().getHours(), firstName)}
-      </Text>
-      {latest ? (
-        <PressableScale
-          onPress={open}
-          scaleTo={0.98}
-          style={styles.card}
-          accessibilityRole="button"
-          accessibilityLabel={`Continue chatting with ${latest.character.name}`}
-        >
-          <Avatar uri={latest.character.avatarUrl} name={latest.character.name} size="md" />
-          <View style={styles.text}>
-            <Text style={styles.kicker} numberOfLines={1}>
-              Continue chatting{latest.lastMessageAt ? ` · ${chatListTime(latest.lastMessageAt)}` : ''}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      {chats.slice(0, 12).map((c) => {
+        const unread = c.unreadCount > 0;
+        const first = c.character.name.split(/\s+/)[0];
+        return (
+          <PressableScale
+            key={c.id}
+            onPress={() => open(c)}
+            scaleTo={0.94}
+            style={styles.item}
+            accessibilityRole="button"
+            accessibilityLabel={`Chat with ${c.character.name}${unread ? `, ${c.unreadCount} unread` : ''}`}
+          >
+            <View style={[styles.ring, unread && styles.ringOn]}>
+              <FallbackImage uris={[thumb(c.character.avatarUrl, SIZE)]} name={c.character.name} style={styles.avatar} />
+            </View>
+            <Text style={[styles.name, unread && styles.nameOn]} numberOfLines={1}>
+              {first}
             </Text>
-            {/* The full name on its own line — shrinks a little for a long name instead of being cut. */}
-            <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              {latest.character.name}
-            </Text>
-            {latest.lastMessageSnippet ? (
-              <Text style={styles.snippet} numberOfLines={1}>
-                {latest.lastMessageSnippet}
-              </Text>
-            ) : null}
-          </View>
-          <View style={styles.go}>
-            <Icon name="arrow-right" size={18} color="#FFFFFF" />
-          </View>
-        </PressableScale>
-      ) : (
-        <Text style={styles.sub}>Who do you want to talk to today?</Text>
-      )}
-    </View>
+          </PressableScale>
+        );
+      })}
+    </ScrollView>
   );
 };
 
+/** Kept for older imports: the greeting is now part of Home's header and the latest chats are a row. */
+export const ContinueChatCard: React.FC = () => <RecentChatsRow chats={useRecentChats()} />;
+
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 14, gap: 10 },
-  greeting: { color: '#F5E9FF', fontSize: 20, fontWeight: '800', letterSpacing: -0.2 },
-  sub: { color: '#9E97B0', fontSize: 14 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: 20,
-    backgroundColor: '#1A1028',
-    borderWidth: 1,
-    borderColor: 'rgba(192,132,252,0.22)',
+  row: { paddingHorizontal: layout.gutter, gap: 14, paddingTop: 4, paddingBottom: 4 },
+  item: { alignItems: 'center', width: SIZE + 6 },
+  ring: {
+    width: SIZE + 6,
+    height: SIZE + 6,
+    borderRadius: (SIZE + 6) / 2,
+    padding: 3,
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  text: { flex: 1, gap: 2 },
-  kicker: { color: '#C4B5FD', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.3 },
-  title: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  snippet: { color: '#B9B2CC', fontSize: 13.5 },
-  go: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E02494',
-  },
+  ringOn: { borderColor: C.textPrimary },
+  avatar: { width: SIZE - 4, height: SIZE - 4, borderRadius: SIZE / 2, backgroundColor: C.surfaceElevated },
+  name: { marginTop: 6, fontSize: 12, color: C.textSecondary, maxWidth: SIZE + 6 },
+  nameOn: { color: C.textPrimary, fontWeight: '700' },
 });

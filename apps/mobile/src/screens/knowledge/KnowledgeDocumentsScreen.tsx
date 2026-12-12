@@ -27,6 +27,7 @@ import type {
 } from '@ai-companion/types';
 import { AppAlert } from '../../components/common/AppDialog.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 export const KnowledgeDocumentsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -217,13 +218,13 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
               setIsRefreshing(true);
               loadData();
             }}
-            tintColor="#0EA5E9"
+            tintColor={darkThemeColors.textMuted}
           />
         }
       >
         {isLoading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color="#0EA5E9" />
+            <ActivityIndicator size="large" color={darkThemeColors.textMuted} />
             <Text style={styles.loadingText}>Loading Knowledge System...</Text>
           </View>
         ) : activeTab === 'documents' ? (
@@ -295,7 +296,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
               <TextInput
                 style={styles.queryInput}
                 placeholder="Ask about your documents or research topic..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor={darkThemeColors.textMuted}
                 value={qaQuery}
                 onChangeText={setQaQuery}
                 multiline
@@ -309,7 +310,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
                 disabled={isQaLoading}
               >
                 {isQaLoading ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                  <ActivityIndicator color={darkThemeColors.textPrimary} size="small" />
                 ) : (
                   <Text style={styles.primaryButtonText}>Document Q&A (Citations)</Text>
                 )}
@@ -320,7 +321,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
                 disabled={isResearchLoading}
               >
                 {isResearchLoading ? (
-                  <ActivityIndicator color="#0EA5E9" size="small" />
+                  <ActivityIndicator color={darkThemeColors.textMuted} size="small" />
                 ) : (
                   <Text style={styles.secondaryButtonText}>Web Research</Text>
                 )}
@@ -405,7 +406,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
           <TextInput
             style={styles.modalInput}
             placeholder="e.g. Physics Chapter 3 Notes"
-            placeholderTextColor="#64748B"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={newTitle}
             onChangeText={setNewTitle}
           />
@@ -414,7 +415,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
           <TextInput
             style={styles.modalInput}
             placeholder="notes.md"
-            placeholderTextColor="#64748B"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={newFilename}
             onChangeText={setNewFilename}
           />
@@ -423,7 +424,7 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
           <TextInput
             style={[styles.modalInput, styles.textArea]}
             placeholder="Type or paste document content here..."
-            placeholderTextColor="#64748B"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={newContent}
             onChangeText={setNewContent}
             multiline
@@ -453,14 +454,14 @@ export const KnowledgeDocumentsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090A0F',
+    backgroundColor: darkThemeColors.background,
   },
   header: {
     paddingHorizontal: 16,
     paddingBottom: 16,
-    backgroundColor: '#12141C',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2333',
+    borderBottomColor: darkThemeColors.border,
   },
   headerInner: {
     flexDirection: 'row',
@@ -474,7 +475,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   backButtonText: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 22,
     fontWeight: 'bold',
   },
@@ -482,31 +483,31 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTitle: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 18,
     fontWeight: '700',
   },
   headerSubtitle: {
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
     marginTop: 2,
   },
   actionButton: {
     paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: '#0EA5E9',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 8,
   },
   actionButtonText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
   tabContainer: {
-    backgroundColor: '#12141C',
+    backgroundColor: darkThemeColors.surfaceElevated,
     paddingHorizontal: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E2333',
+    borderBottomColor: darkThemeColors.border,
   },
   tabInner: {
     flexDirection: 'row',
@@ -521,15 +522,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabButtonActive: {
-    borderBottomColor: '#0EA5E9',
+    borderBottomColor: darkThemeColors.borderStrong,
   },
   tabText: {
-    color: '#64748B',
+    color: darkThemeColors.textMuted,
     fontSize: 14,
     fontWeight: '500',
   },
   tabTextActive: {
-    color: '#0EA5E9',
+    color: darkThemeColors.textMuted,
     fontWeight: '700',
   },
   scrollContent: {
@@ -544,15 +545,15 @@ const styles = StyleSheet.create({
     paddingVertical: 48,
   },
   loadingText: {
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
     marginTop: 12,
   },
   card: {
-    backgroundColor: '#12141C',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1E2333',
+    borderColor: darkThemeColors.border,
     padding: 16,
     marginBottom: 12,
   },
@@ -562,13 +563,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   docTitle: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 15,
     fontWeight: '600',
     marginBottom: 4,
   },
   docMeta: {
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
   },
   cardFooter: {
@@ -578,10 +579,10 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1E2333',
+    borderTopColor: darkThemeColors.border,
   },
   hashText: {
-    color: '#64748B',
+    color: darkThemeColors.textMuted,
     fontSize: 11,
     fontFamily: 'monospace',
     flex: 1,
@@ -591,12 +592,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   deleteButtonText: {
-    color: '#EF4444',
+    color: darkThemeColors.danger,
     fontSize: 12,
     fontWeight: '600',
   },
   colMembers: {
-    color: '#64748B',
+    color: darkThemeColors.textMuted,
     fontSize: 12,
     marginTop: 8,
   },
@@ -604,19 +605,19 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   sectionLabel: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
   },
   inputWrapper: {
-    backgroundColor: '#12141C',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1E2333',
+    borderColor: darkThemeColors.border,
     padding: 12,
   },
   queryInput: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
     minHeight: 64,
     textAlignVertical: 'top',
@@ -627,29 +628,29 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flex: 1,
-    backgroundColor: '#0EA5E9',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
   secondaryButton: {
     flex: 1,
-    backgroundColor: '#1E2333',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: darkThemeColors.borderStrong,
   },
   secondaryButtonText: {
-    color: '#38BDF8',
+    color: darkThemeColors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -657,10 +658,10 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   resultBox: {
-    backgroundColor: '#12141C',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1E2333',
+    borderColor: darkThemeColors.border,
     padding: 16,
     marginTop: 8,
   },
@@ -671,12 +672,12 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   resultTitle: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   answerText: {
-    color: '#E2E8F0',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
     lineHeight: 22,
   },
@@ -684,11 +685,11 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#1E2333',
+    borderTopColor: darkThemeColors.border,
     gap: 6,
   },
   citationsHeader: {
-    color: '#94A3B8',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
     fontWeight: '600',
     marginBottom: 4,
@@ -696,19 +697,19 @@ const styles = StyleSheet.create({
   citationPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E2333',
+    backgroundColor: darkThemeColors.surfaceHover,
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 6,
   },
   citationIndex: {
-    color: '#0EA5E9',
+    color: darkThemeColors.textMuted,
     fontWeight: '700',
     fontSize: 12,
     marginRight: 6,
   },
   citationTitle: {
-    color: '#CBD5E1',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
     flex: 1,
   },
@@ -717,16 +718,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   label: {
-    color: '#F8FAFC',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
     fontWeight: '600',
   },
   modalInput: {
-    backgroundColor: '#1E2333',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
-    color: '#F8FAFC',
+    borderColor: darkThemeColors.borderStrong,
+    color: darkThemeColors.textPrimary,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,

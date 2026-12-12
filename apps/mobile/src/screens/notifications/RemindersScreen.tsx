@@ -6,8 +6,7 @@ import { darkThemeColors, spacing } from '../../theme/index.js';
 import { NotificationApi } from '../../services/api/notificationApi.js';
 import type { UserReminderData } from '@ai-companion/types';
 import { AppAlert } from '../../components/common/AppDialog.js';
-import { Icon, IconButton, Skeleton } from '../../components/common/index.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
+import { Icon, Skeleton, ScreenHeader } from '../../components/common/index.js';
 
 /** Reminders characters set when you asked them to ("remind me tomorrow…"): upcoming first, cancel any of them. */
 
@@ -108,15 +107,7 @@ export const RemindersScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill radial colors={[['#A855F7', 0.2], ['#EC4899', 0.05], ['#0B0614', 0]]} />
-      </View>
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <IconButton icon="arrow-left" size="sm" variant="surface" onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={styles.title}>Your reminders</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Your reminders" onBack={() => navigation.goBack()} />
 
       {loading ? (
         <View style={styles.listContent}>
@@ -163,7 +154,7 @@ const styles = StyleSheet.create({
     borderColor: darkThemeColors.border,
   },
   cardDone: { opacity: 0.55 },
-  icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
+  icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: darkThemeColors.accentMuted },
   iconDone: { backgroundColor: 'rgba(255,255,255,0.06)' },
   cardBody: { flex: 1 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: darkThemeColors.textPrimary },
@@ -171,7 +162,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 8 },
   when: { fontSize: 12, color: darkThemeColors.textMuted },
   status: { fontSize: 11, fontWeight: '700', color: darkThemeColors.textMuted },
-  statusUpcoming: { color: '#C4B5FD' },
+  statusUpcoming: { color: darkThemeColors.textPrimary },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, paddingBottom: 80 },
   emptyIcon: {
     width: 64,
@@ -179,7 +170,7 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(139,92,246,0.14)',
+    backgroundColor: darkThemeColors.accentMuted,
     marginBottom: spacing.md,
   },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: darkThemeColors.textPrimary, marginBottom: 6 },

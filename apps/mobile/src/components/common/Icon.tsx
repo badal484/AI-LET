@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
 import {
+  ChevronRight,
+  Coins,
   ArrowRight,
   ArrowUp,
   AudioLines,
@@ -105,9 +107,17 @@ export type IconName =
   | 'chevron-down-double'
   | 'check-double'
   | 'copy'
-  | 'pencil';
+  | 'pencil'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'crown'
+  | 'coins';
 
 const ICONS: Record<IconName, LucideIcon> = {
+  'chevron-left': ChevronLeft,
+  'chevron-right': ChevronRight,
+  crown: Crown,
+  coins: Coins,
   bell: Bell,
   search: Search,
   home: House,

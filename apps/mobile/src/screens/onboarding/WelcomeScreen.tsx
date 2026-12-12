@@ -104,7 +104,7 @@ export const WelcomeScreen: React.FC = () => {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.primaryButtonText}>Get Started</Text>
-            <Icon name="arrow-right" size={14} color="#000000" />
+            <Icon name="arrow-right" size={14} color={darkThemeColors.accentText} />
           </View>
         </TouchableOpacity>
 
@@ -139,9 +139,9 @@ const styles = StyleSheet.create({
   },
   badge: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: darkThemeColors.accentMuted,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.4)',
+    borderColor: darkThemeColors.borderStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: 20,
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     ...typography.labelLarge,
-    color: '#FFFFFF',
+    color: darkThemeColors.accentText,
     fontWeight: '700',
     fontSize: 16,
   },

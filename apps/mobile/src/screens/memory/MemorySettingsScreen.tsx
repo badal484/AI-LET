@@ -223,7 +223,7 @@ export const MemorySettingsScreen: React.FC = () => {
             value={settings?.memoryEnabled ?? true}
             onValueChange={handleToggleMemory}
             trackColor={{ false: darkThemeColors.surfaceSubtle, true: darkThemeColors.accent }}
-            thumbColor="#FFFFFF"
+            thumbColor={darkThemeColors.textPrimary}
             accessibilityLabel="Toggle companion memory"
           />
         </View>

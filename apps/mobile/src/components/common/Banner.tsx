@@ -24,21 +24,21 @@ export const Banner: React.FC<BannerProps> = ({
     switch (type) {
       case 'error':
         return {
-          bg: 'rgba(239, 68, 68, 0.15)',
+          bg: darkThemeColors.dangerBg,
           border: darkThemeColors.danger,
           text: darkThemeColors.danger,
           icon: 'warning',
         };
       case 'warning':
         return {
-          bg: 'rgba(251, 191, 36, 0.15)',
+          bg: darkThemeColors.goldBg,
           border: darkThemeColors.warning,
           text: darkThemeColors.warning,
           icon: 'zap',
         };
       case 'success':
         return {
-          bg: 'rgba(52, 211, 153, 0.15)',
+          bg: darkThemeColors.successBg,
           border: darkThemeColors.success,
           text: darkThemeColors.success,
           icon: 'check',
@@ -46,7 +46,7 @@ export const Banner: React.FC<BannerProps> = ({
       case 'info':
       default:
         return {
-          bg: 'rgba(96, 165, 250, 0.15)',
+          bg: 'rgba(255, 255, 255, 0.14)',
           border: darkThemeColors.info,
           text: darkThemeColors.info,
           icon: 'sparkles',

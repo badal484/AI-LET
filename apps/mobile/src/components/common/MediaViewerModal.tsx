@@ -68,7 +68,7 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: darkThemeColors.background,
     justifyContent: 'space-between',
   },
   headerBar: {
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   controlIcon: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 18,
     fontWeight: '700',
   },

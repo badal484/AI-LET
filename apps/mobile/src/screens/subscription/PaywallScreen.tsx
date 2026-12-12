@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
-  ActivityIndicator,
   Image,
   Keyboard,
 } from 'react-native';
@@ -14,10 +13,8 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { useBillingStore } from '../../stores/billingStore.js';
 import { useAuthStore } from '../../stores/authStore.js';
 import { StoreBilling, type StoreCatalog } from '../../services/storeBilling.js';
-import { IconButton, ToastService, Icon } from '../../components/common/index.js';
+import { Button, Icon, ListGroup, ListRow, RoundButton, SectionLabel, ToastService } from '../../components/common/index.js';
 import type { IconName } from '../../components/common/Icon.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
-import { Shine } from '../../components/common/Shine.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
 import {
   loadUpiConfig,
@@ -30,6 +27,7 @@ import {
 import { tapFeedback } from '../../utils/motion.js';
 import { thumb } from '../../utils/thumb.js';
 
+import { darkThemeColors, layout, radius, typography } from '../../theme/index.js';
 /**
  * Premium: ₹1 for the first day, then ₹499/month — the only plan — plus coin packs.
  * Three faces, one big price, four short benefits, and one button. Razorpay's own sheet picks UPI or card;
@@ -45,29 +43,29 @@ const benefits = (hinglish: boolean): Benefit[] => [
     icon: 'chat',
     title: 'Talk every day',
     sub: hinglish ? 'roz 150 messages, bina rukawat' : '150 messages a day, no waiting',
-    from: '#7C3AED',
-    to: '#4F46E5',
+    from: darkThemeColors.textMuted,
+    to: darkThemeColors.textMuted,
   },
   {
     icon: 'brain',
     title: 'They remember you',
     sub: hinglish ? 'tumhari har baat yaad rahegi' : 'your days, your people, your goals',
-    from: '#DB2777',
-    to: '#9333EA',
+    from: darkThemeColors.textMuted,
+    to: darkThemeColors.textMuted,
   },
   {
     icon: 'heart-filled',
     title: 'Deeper connection',
     sub: hinglish ? 'sacha aur pyara rishta' : 'a real, warm bond',
-    from: '#E11D48',
-    to: '#C026D3',
+    from: darkThemeColors.danger,
+    to: darkThemeColors.textMuted,
   },
   {
     icon: 'book',
     title: 'Learn & earn',
     sub: hinglish ? 'coding, freelancing, jobs, YouTube, Instagram — kamai ke raaste' : 'coding, freelancing, jobs, YouTube, Instagram — ways to earn',
-    from: '#059669',
-    to: '#2563EB',
+    from: darkThemeColors.success,
+    to: darkThemeColors.textMuted,
   },
 ];
 
@@ -274,33 +272,14 @@ export const PaywallScreen: React.FC = () => {
     ? `${first} today, then ${monthly}/month. Auto-renews · cancel anytime${viaPlay ? ' in Google Play' : ''}.`
     : `${monthly}/month. Auto-renews · cancel anytime${viaPlay ? ' in Google Play' : ''}.`;
 
+  const ctaDisabled = busy || (mode !== 'manage' && (loading || !canSell));
+
   return (
     <View style={styles.container}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill
-          radial
-          colors={[
-            ['#7C3AED', 0.45],
-            ['#4338CA', 0.18],
-            ['#0B0614', 0],
-          ]}
-        />
-      </View>
-
-      {/* Floating top bar — never creates an artificial clipping line / empty block */}
+      {/* Close on the left, Restore on the right — always at the top, never hunted for. */}
       {!isTab || (viaPlay && mode !== 'manage') ? (
-        <View style={[styles.topBar, { top: insets.top }]}>
-          {!isTab ? (
-            <IconButton
-              icon="close"
-              size="sm"
-              variant="glass"
-              onPress={() => navigation.goBack()}
-              accessibilityLabel="Close"
-            />
-          ) : (
-            <View />
-          )}
+        <View style={[styles.topBar, { top: insets.top + 6 }]}>
+          {!isTab ? <RoundButton icon="close" label="Close" size={38} onPress={() => navigation.goBack()} /> : <View />}
           {viaPlay && mode !== 'manage' ? (
             <Pressable onPress={restore} hitSlop={10} accessibilityRole="button">
               <Text style={styles.restore}>Restore</Text>
@@ -319,104 +298,89 @@ export const PaywallScreen: React.FC = () => {
         contentContainerStyle={[
           styles.scroll,
           {
-            paddingTop: insets.top + (isTab ? 12 : 48),
-            paddingBottom: keyboard ? keyboard + 24 : 140 + (isTab ? 10 : insets.bottom),
+            paddingTop: insets.top + (isTab ? 16 : 56),
+            paddingBottom: keyboard ? keyboard + 24 : 150 + (isTab ? layout.tabBarClearance : insets.bottom),
           },
         ]}
       >
-        {/* The person they talk to — in a soft glowing shape, saying hi. */}
+        {/* Who is waiting: their face and a message you can't read yet. */}
         <View style={styles.hero}>
-          {/* Two more faces behind, tilted out to the sides — a glimpse of who else is there. */}
-          {sides.map((uri, i) => (
-            <View key={uri + i} style={[styles.side, i === 0 ? styles.sideLeft : styles.sideRight]}>
-              <View style={styles.sideBlob}>
-                <GradientFill
-                  colors={i === 0 ? ['#4338CA', '#7C3AED'] : ['#9333EA', '#DB2777']}
-                  vertical
-                />
+          <View style={styles.faces}>
+            {sides[0] ? <Image source={{ uri: thumb(sides[0], 110) || '', cache: 'force-cache' }} style={[styles.sideFace, styles.sideLeft]} /> : null}
+            <Image source={face ? { uri: thumb(face.uri, 150) || '', cache: 'force-cache' } : LOGO} style={styles.mainFace} resizeMode="cover" />
+            {sides[1] ? <Image source={{ uri: thumb(sides[1], 110) || '', cache: 'force-cache' }} style={[styles.sideFace, styles.sideRight]} /> : null}
+          </View>
+          {face && mode === 'premium' ? (
+            <View style={styles.lockedBubble} accessibilityLabel={`${face.name} has a message for you`}>
+              <View style={styles.lockedLines}>
+                <View style={[styles.lockedLine, { width: '92%' }]} />
+                <View style={[styles.lockedLine, { width: '64%' }]} />
               </View>
-              <View style={styles.sideRing}>
-                <Image source={{ uri: thumb(uri, 110) || '', cache: 'force-cache' }} style={styles.photo} resizeMode="cover" />
+              <View style={styles.lockedTag}>
+                <Icon name="lock" size={12} color={darkThemeColors.accentText} />
+                <Text style={styles.lockedTagText}>{face.name.split(' ')[0]} is waiting</Text>
               </View>
-            </View>
-          ))}
-          <View style={styles.blobBack}>
-            <GradientFill colors={['#6D28D9', '#4338CA']} vertical />
-          </View>
-          <View style={styles.blobFront}>
-            <GradientFill colors={['#DB2777', '#7C3AED']} vertical />
-          </View>
-          <View style={styles.photoRing}>
-            <Image
-              source={face ? { uri: thumb(face.uri, 150) || '', cache: 'force-cache' } : LOGO}
-              style={styles.photo}
-              resizeMode="cover"
-            />
-          </View>
-          {face ? (
-            <View style={styles.tag}>
-              <Text style={styles.tagText} numberOfLines={1}>
-                {hinglish ? `Hey, main ${face.name} hoon 💜` : `Hey, it's ${face.name} 💜`}
-              </Text>
             </View>
           ) : null}
         </View>
 
         {mode === 'premium' && (
-          <View style={styles.priceBlock}>
-            <Text style={styles.kicker}>
-              {reason === 'free_limit' ? 'Keep talking' : 'Start Premium'}
+          <>
+            <Text style={styles.title}>{reason === 'free_limit' ? 'Keep talking' : 'Loveek Premium'}</Text>
+            <Text style={styles.subtitle}>
+              {firstIsTrial ? `${first} for the first day, then ${monthly} a month.` : `${monthly} a month.`}
             </Text>
-            <View style={styles.priceRow}>
-              <Text style={styles.at}>{firstIsTrial ? 'at' : ''}</Text>
-              <Text style={styles.bigPrice} adjustsFontSizeToFit numberOfLines={1}>
-                {firstIsTrial ? first : monthly}
-              </Text>
+
+            {/* What happens when: no surprises. */}
+            <View style={styles.timeline}>
+              {(firstIsTrial
+                ? [
+                    { when: 'Today', what: `Pay ${first}. Everything unlocks.` },
+                    { when: 'Tomorrow', what: `${monthly}/month starts${viaPlay ? ' through Google Play' : ''}.` },
+                    { when: 'Anytime', what: 'Cancel in one tap. No questions.' },
+                  ]
+                : [
+                    { when: 'Today', what: `Pay ${monthly}. Everything unlocks.` },
+                    { when: 'Every month', what: 'Renews on its own.' },
+                    { when: 'Anytime', what: 'Cancel in one tap. No questions.' },
+                  ]
+              ).map((t, i, arr) => (
+                <View key={t.when} style={styles.tlRow}>
+                  <View style={styles.tlRail}>
+                    <View style={[styles.tlDot, i === 0 && styles.tlDotOn]} />
+                    {i < arr.length - 1 ? <View style={styles.tlLine} /> : null}
+                  </View>
+                  <View style={styles.tlBody}>
+                    <Text style={styles.tlWhen}>{t.when}</Text>
+                    <Text style={styles.tlWhat}>{t.what}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
-            <Text style={styles.priceSub}>
-              {firstIsTrial
-                ? `then ${monthly}/month · auto-renews · cancel anytime`
-                : 'per month · auto-renews · cancel anytime'}
-            </Text>
-          </View>
+          </>
         )}
         {mode === 'pack' && (
-          <View style={styles.priceBlock}>
+          <>
             <Text style={styles.title}>You've used today's 150</Text>
-            <Text style={styles.priceSub}>Messages refill at {resetTime}. Can't wait?</Text>
-          </View>
+            <Text style={styles.subtitle}>Messages refill at {resetTime}. Can't wait?</Text>
+          </>
         )}
         {mode === 'manage' && (
-          <View style={styles.priceBlock}>
-            <Text style={styles.title}>You're Premium 💜</Text>
-            <Text style={styles.priceSub}>
-              Talk as much as you like.
-            </Text>
-          </View>
+          <>
+            <Text style={styles.title}>You're Premium</Text>
+            <Text style={styles.subtitle}>Talk as much as you like.</Text>
+          </>
         )}
 
         {mode !== 'pack' && (
-          <>
-            <View style={styles.dividerRow}>
-              <View style={styles.line} />
-              <Text style={styles.dividerText}>
-                {mode === 'manage' ? 'Your Premium' : 'What you get'}
-              </Text>
-              <View style={styles.line} />
-            </View>
-            {benefits(hinglish).map(b => (
-              <View key={b.title} style={styles.benefit}>
-                <View style={styles.benefitIcon}>
-                  <GradientFill colors={[b.from, b.to]} />
-                  <Icon name={b.icon} size={22} color="#FFFFFF" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.benefitTitle}>{b.title}</Text>
-                  <Text style={styles.benefitSub}>{b.sub}</Text>
-                </View>
-              </View>
-            ))}
-          </>
+          <View style={styles.benefits}>
+            <SectionLabel>{mode === 'manage' ? 'Your Premium' : 'What you get'}</SectionLabel>
+            <ListGroup>
+              {benefits(hinglish).map((b) => (
+                <ListRow key={b.title} icon={b.icon} title={b.title} subtitle={b.sub} accessory="none" />
+              ))}
+            </ListGroup>
+          </View>
         )}
 
         {!loading && !canSell && mode !== 'manage' && (
@@ -430,7 +394,7 @@ export const PaywallScreen: React.FC = () => {
               onPress={() => {
                 setPayRoute(null);
                 setCatalog(null);
-                setAttempt(n => n + 1);
+                setAttempt((n) => n + 1);
               }}
               hitSlop={8}
             >
@@ -440,39 +404,21 @@ export const PaywallScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* The bar: how they pay, and the button — always in reach. */}
-      {/* As a tab, the tab bar already sits below (and keeps clear of the phone's gesture bar). */}
+      {/* The button, always in reach. As a tab it sits above the floating tab bar. */}
       {keyboard === 0 && (
-        <View style={[styles.bar, { paddingBottom: isTab ? 8 : 8 + insets.bottom }]}>
+        <View style={[styles.bar, { paddingBottom: isTab ? layout.tabBarClearance : 10 + insets.bottom }]}>
           <View style={styles.barInner}>
-            <View style={styles.barRow}>
-              <Pressable
-                onPress={go}
-                disabled={busy || (mode !== 'manage' && (loading || !canSell))}
-                style={({ pressed }) => [
-                  styles.cta,
-                  (busy || (mode !== 'manage' && (loading || !canSell))) && styles.ctaOff,
-                  pressed && styles.pressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  mode === 'premium'
-                    ? `${ctaLabel}. ${terms}`
-                    : legal
-                      ? `${ctaLabel}. ${legal}`
-                      : ctaLabel
-                }
-              >
-                <GradientFill colors={['#7C3AED', '#DB2777']} />
-                {loading && mode !== 'manage' ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.ctaText}>{ctaLabel}</Text>
-                )}
-                <Shine active={!busy && !loading && canSell} />
-              </Pressable>
-            </View>
-            {legal ? <Text style={styles.legal}>{legal}</Text> : null}
+            <Button
+              label={loading && mode !== 'manage' ? 'Loading…' : ctaLabel}
+              variant={mode === 'manage' ? 'secondary' : 'premium'}
+              size="lg"
+              fullWidth
+              disabled={ctaDisabled}
+              isLoading={busy}
+              onPress={go}
+              accessibilityLabel={mode === 'premium' ? `${ctaLabel}. ${terms}` : legal ? `${ctaLabel}. ${legal}` : ctaLabel}
+            />
+            {mode === 'premium' ? <Text style={styles.legal}>{terms}</Text> : legal ? <Text style={styles.legal}>{legal}</Text> : null}
           </View>
         </View>
       )}
@@ -481,172 +427,60 @@ export const PaywallScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0614' },
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 460 },
-  topBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    height: 48,
-  },
-  restore: { color: '#C4B5FD', fontSize: 14, fontWeight: '600' },
-  scroll: {
-    paddingHorizontal: 20,
-    width: '100%',
-    maxWidth: 540,
-    alignSelf: 'center',
-  },
+  container: { flex: 1, backgroundColor: darkThemeColors.background },
+  topBar: { position: 'absolute', left: layout.gutter, right: layout.gutter, zIndex: 5, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  restore: { fontSize: 15, fontWeight: '700', color: darkThemeColors.textPrimary },
+  scroll: { paddingHorizontal: 22, width: '100%', maxWidth: 540, alignSelf: 'center' },
 
-  hero: { alignItems: 'center', justifyContent: 'center', height: 226, marginTop: 4 },
-  blobBack: {
-    position: 'absolute',
-    width: 170,
-    height: 150,
-    borderRadius: 64,
-    overflow: 'hidden',
-    transform: [{ rotate: '-14deg' }, { translateX: -18 }],
-    opacity: 0.9,
-  },
-  blobFront: {
-    position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 72,
-    overflow: 'hidden',
-    transform: [{ rotate: '22deg' }, { translateX: 20 }, { translateY: 10 }],
-    opacity: 0.85,
-  },
-  side: {
-    position: 'absolute',
-    top: 36,
-    width: 112,
-    height: 142,
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.88,
-  },
-  sideLeft: { left: 4, transform: [{ rotate: '-10deg' }] },
-  sideRight: { right: 4, transform: [{ rotate: '10deg' }] },
-  sideBlob: {
-    position: 'absolute',
-    width: 120,
-    height: 132,
-    borderRadius: 56,
-    overflow: 'hidden',
-    opacity: 0.75,
-  },
-  sideRing: {
-    width: 98,
-    height: 124,
-    borderRadius: 49,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.55)',
-    backgroundColor: '#1A1230',
-  },
-  photoRing: {
-    width: 150,
-    height: 186,
-    borderRadius: 75,
-    overflow: 'hidden',
-    borderWidth: 3,
-    borderColor: 'rgba(255,255,255,0.85)',
-    backgroundColor: '#1A1230',
-  },
-  photo: { width: '100%', height: '100%' },
-  tag: {
-    position: 'absolute',
-    bottom: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#130B24',
-    borderWidth: 1,
-    borderColor: 'rgba(196,181,253,0.5)',
-    maxWidth: '80%',
-  },
-  tagText: { color: '#F5E9FF', fontSize: 13, fontWeight: '700', fontStyle: 'italic' },
-
-  priceBlock: { alignItems: 'center', marginTop: 10 },
-  kicker: { color: '#E9D5FF', fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: -2 },
-  at: { color: '#E9D5FF', fontSize: 26, fontWeight: '700' },
-  bigPrice: {
-    color: '#F0ABFC',
-    fontSize: 76,
-    fontWeight: '900',
-    letterSpacing: -2,
-    textShadowColor: 'rgba(219,39,119,0.55)',
-    textShadowOffset: { width: 0, height: 4 },
-    textShadowRadius: 18,
-  },
-  priceSub: { color: '#B9B2CC', fontSize: 15, marginTop: 2, textAlign: 'center' },
-  title: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: '800',
-    textAlign: 'center',
-    letterSpacing: -0.4,
-  },
-
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  hero: { alignItems: 'center', marginBottom: 22 },
+  faces: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 112 },
+  mainFace: { width: 104, height: 104, borderRadius: 52, borderWidth: 3, borderColor: darkThemeColors.background, backgroundColor: darkThemeColors.surface, zIndex: 2 },
+  sideFace: { width: 72, height: 72, borderRadius: 36, opacity: 0.55, backgroundColor: darkThemeColors.surface },
+  sideLeft: { marginRight: -22 },
+  sideRight: { marginLeft: -22 },
+  lockedBubble: {
+    marginTop: 16,
+    alignSelf: 'stretch',
+    borderRadius: radius.xl,
+    borderBottomLeftRadius: 6,
+    backgroundColor: darkThemeColors.bubbleThem,
+    padding: 14,
     gap: 12,
-    marginTop: 28,
-    marginBottom: 8,
   },
-  line: { flex: 1, height: 1, backgroundColor: 'rgba(196,181,253,0.25)' },
-  dividerText: { color: '#C4B5FD', fontSize: 15, fontWeight: '700' },
-  benefit: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 11 },
-  benefitIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  benefitTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  benefitSub: { color: '#B9B2CC', fontSize: 14, marginTop: 1 },
+  lockedLines: { gap: 8 },
+  lockedLine: { height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.14)' },
+  lockedTag: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: darkThemeColors.accent, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  lockedTagText: { fontSize: 12, fontWeight: '700', color: darkThemeColors.accentText },
 
-  notice: { alignItems: 'center', gap: 8, marginTop: 20 },
-  noticeText: { color: '#B9B2CC', fontSize: 14, textAlign: 'center' },
-  retry: { color: '#C4B5FD', fontSize: 14, fontWeight: '700' },
+  title: { ...typography.display, color: darkThemeColors.textPrimary, textAlign: 'center' },
+  subtitle: { ...typography.body, color: darkThemeColors.textSecondary, textAlign: 'center', marginTop: 6 },
+
+  timeline: { marginTop: 24, backgroundColor: darkThemeColors.surface, borderRadius: radius.xl, padding: 18, paddingBottom: 6 },
+  tlRow: { flexDirection: 'row', gap: 14 },
+  tlRail: { alignItems: 'center', width: 14 },
+  tlDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: darkThemeColors.textMuted, marginTop: 3 },
+  tlDotOn: { backgroundColor: darkThemeColors.textPrimary, borderColor: darkThemeColors.textPrimary },
+  tlLine: { flex: 1, width: 2, backgroundColor: darkThemeColors.border, marginVertical: 4 },
+  tlBody: { flex: 1, paddingBottom: 14 },
+  tlWhen: { ...typography.headline, color: darkThemeColors.textPrimary },
+  tlWhat: { ...typography.footnote, color: darkThemeColors.textSecondary, marginTop: 2 },
+
+  benefits: { marginTop: 8 },
+  notice: { marginTop: 18, alignItems: 'center', gap: 8 },
+  noticeText: { ...typography.footnote, color: darkThemeColors.textSecondary, textAlign: 'center' },
+  retry: { fontSize: 14, fontWeight: '700', color: darkThemeColors.textPrimary },
 
   bar: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    backgroundColor: '#0B0614',
+    paddingTop: 12,
+    paddingHorizontal: layout.gutter,
+    backgroundColor: darkThemeColors.background,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(196,181,253,0.12)',
+    borderTopColor: darkThemeColors.borderSubtle,
   },
-  barInner: {
-    width: '100%',
-    maxWidth: 540,
-    alignSelf: 'center',
-  },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cta: {
-    flex: 1,
-    height: 46,
-    borderRadius: 14,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaOff: { opacity: 0.6 },
-  pressed: { transform: [{ scale: 0.98 }] },
-  ctaText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  legal: { color: '#8E86A3', fontSize: 11.5, textAlign: 'center', marginTop: 8, lineHeight: 16 },
+  barInner: { width: '100%', maxWidth: 540, alignSelf: 'center' },
+  legal: { color: darkThemeColors.textMuted, fontSize: 11.5, textAlign: 'center', marginTop: 8, lineHeight: 16 },
 });

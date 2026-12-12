@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View, type ImageResizeMode, type ImageStyle, type StyleProp } from 'react-native';
 import { GradientFill } from './GradientFill.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * A photo that never leaves an empty box: tries each URL in order (cover → avatar), and if none loads, shows a
  * soft gradient with the person's initial. Uses aggressive disk caching and a smooth placeholder while loading.
@@ -29,7 +30,7 @@ export const FallbackImage: React.FC<{
   if (!uri) {
     return (
       <View style={[styles.fallback, style]} accessibilityLabel={name}>
-        <GradientFill colors={['#3B1D6E', '#5B1A47']} vertical />
+        <GradientFill colors={[darkThemeColors.surfaceHover, darkThemeColors.surfaceHover]} vertical />
         <Text style={[styles.initial, { fontSize: initialSize }]}>{(name.trim()[0] ?? '?').toUpperCase()}</Text>
       </View>
     );
@@ -40,7 +41,7 @@ export const FallbackImage: React.FC<{
       {/* Subtle placeholder while image is downloading */}
       {!isLoaded && (
         <View style={StyleSheet.absoluteFill}>
-          <GradientFill colors={['#1E172E', '#2B1B3D']} vertical />
+          <GradientFill colors={['#1E172E', darkThemeColors.surfaceElevated]} vertical />
         </View>
       )}
       <Image
@@ -60,7 +61,7 @@ export const FallbackImage: React.FC<{
 };
 
 const styles = StyleSheet.create({
-  container: { overflow: 'hidden', backgroundColor: '#140F20' },
+  container: { overflow: 'hidden', backgroundColor: darkThemeColors.surfaceElevated },
   fallback: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   initial: { color: 'rgba(255,255,255,0.85)', fontWeight: '800' },
 });

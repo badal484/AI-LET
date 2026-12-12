@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from './api/client.js';
 import { useAuthStore } from '../stores/authStore.js';
 
+import { darkThemeColors } from '../theme/index.js';
 /**
  * Paying with UPI / cards / netbanking through Razorpay (India), offered next to Google Play through Play's
  * user choice billing. The flow the person sees: Razorpay's sheet → their UPI app → one PIN → done.
@@ -63,7 +64,7 @@ export type PayResult = { ok: boolean; message?: string };
 /** Opens Razorpay straight on this method (fewer taps); they can still switch inside the sheet. */
 export type PayMethod = 'upi' | 'card';
 
-const BRAND = { name: 'Loveek', theme: { color: '#8B5CF6' } };
+const BRAND = { name: 'Loveek', theme: { color: darkThemeColors.textPrimary } };
 /** The Loveek heart on Razorpay's checkout (only when served over HTTPS, avoiding cleartext HTTP issues on Android). */
 const brandFor = (started: Record<string, unknown>) => {
   const logo = typeof started['logoUrl'] === 'string' && started['logoUrl'].startsWith('https://') ? started['logoUrl'] : undefined;

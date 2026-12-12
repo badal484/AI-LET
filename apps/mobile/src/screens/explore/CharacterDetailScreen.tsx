@@ -21,7 +21,6 @@ import { ModerationApi } from '../../services/api/moderationApi.js';
 import { useDiscoveryStore } from '../../stores/discoveryStore.js';
 import type { RootStackParamList } from '../../navigation/types.js';
 import {
-  Avatar,
   Badge,
   IconButton,
   ModalDialog,
@@ -29,8 +28,13 @@ import {
   Skeleton,
   ErrorState,
   Icon,
+  Button,
+  OnlineDot,
+  SectionLabel,
+  StatTile,
 } from '../../components/common/index.js';
-import { darkThemeColors, spacing, radius } from '../../theme/index.js';
+import { BottomFade } from '../../components/common/BottomFade.js';
+import { darkThemeColors, spacing, radius, layout, typography } from '../../theme/index.js';
 import type { CharacterCatalogItem, ReportReasonCode } from '@ai-companion/types';
 import { Analytics } from '../../services/analytics/AnalyticsSDK.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
@@ -53,12 +57,17 @@ const REPORT_REASON_LABEL: Record<ReportReasonCode, string> = {
 } as Record<ReportReasonCode, string>;
 type DetailRouteProp = RouteProp<RootStackParamList, 'CharacterDetail'>;
 
+const LANGUAGE_NAMES: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'Hindi', english: 'English', hindi: 'Hindi' };
+
 export const CharacterDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<DetailRouteProp>();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const [photoIndex, setPhotoIndex] = useState(0);
+  // Once the photo has scrolled away, the buttons get a solid black bar so text never runs under them.
+  const [scrolledPastPhoto, setScrolledPastPhoto] = useState(false);
   const galleryCols = screenWidth >= 900 ? 5 : screenWidth >= 600 ? 4 : 3;
   const galleryTile = Math.floor((screenWidth - spacing.lg * 2 - GALLERY_GAP * (galleryCols - 1)) / galleryCols);
 
@@ -242,51 +251,94 @@ export const CharacterDetailScreen: React.FC = () => {
     ? galleryImages.filter((u): u is string => typeof u === 'string' && u.startsWith('http') && !brokenPhotos.includes(u)).slice(0, 12)
     : [];
 
+  const photos = [profile.coverImageUrl || profile.avatarUrl, ...gallery].filter((u, i, arr): u is string => !!u && arr.indexOf(u) === i);
+  const heroHeight = Math.round(Math.min(screenHeight * 0.62, screenWidth * 1.35));
+  const language = (profile.communication?.primaryLanguage || '').trim();
+  const facts = [
+    language ? { value: LANGUAGE_NAMES[language.toLowerCase()] ?? language, label: 'speaks' } : null,
+    profile.age ? { value: String(profile.age), label: 'age' } : null,
+  ].filter((f): f is { value: string; label: string } => !!f);
+
   return (
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const past = e.nativeEvent.contentOffset.y > heroHeight - insets.top - 90;
+          if (past !== scrolledPastPhoto) setScrolledPastPhoto(past);
+        }}
+        contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Cover Hero Header */}
-        <View style={styles.heroContainer}>
-          <FallbackImage
-            uris={[thumb(profile.coverImageUrl, 420), thumb(profile.avatarUrl, 420)]}
-            name={profile.name}
-            style={styles.coverImage}
-            blurRadius={ageRestricted(profile) ? AGE_BLUR_RADIUS : 0}
-            initialSize={72}
-          />
-          <View style={styles.heroGradientOverlay} />
+        {/* Full-width photos you swipe through (cover first, then their own gallery). */}
+        <View style={[styles.heroContainer, { height: heroHeight }]}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))}
+          >
+            {photos.map((uri, idx) =>
+              idx === 0 ? (
+                <FallbackImage
+                  key={uri}
+                  uris={[thumb(uri, 720), thumb(profile.avatarUrl, 720)]}
+                  name={profile.name}
+                  style={{ width: screenWidth, height: heroHeight }}
+                  blurRadius={ageRestricted(profile) ? AGE_BLUR_RADIUS : 0}
+                  initialSize={72}
+                />
+              ) : (
+                // Their own photos; one that fails to load is dropped (never a stock filler).
+                <Image
+                  key={uri}
+                  source={{ uri: thumb(uri, 720) || '', cache: 'force-cache' }}
+                  style={{ width: screenWidth, height: heroHeight }}
+                  resizeMode="cover"
+                  blurRadius={ageRestricted(profile) ? AGE_BLUR_RADIUS : 0}
+                  onError={() => setBrokenPhotos((b) => [...b, uri])}
+                  accessibilityLabel={`Photo ${idx + 1} of ${profile.name}`}
+                />
+              ),
+            )}
+          </ScrollView>
+          <BottomFade height={heroHeight * 0.45} />
           {ageRestricted(profile) && <AgeRestrictedBadge />}
-
-          {/* Avatar and Identity */}
-          <View style={styles.avatarSection}>
-            <Avatar
-              uri={profile.avatarUrl}
-              name={profile.name}
-              size="huge"
-              style={styles.avatarBorder}
-            />
-            <View style={styles.identityBadges}>
-              <Badge label={profile.categoryDisplayName || profile.category} variant="category" size="md" />
+          {photos.length > 1 ? (
+            <View style={[styles.pageDots, { top: insets.top + 62 }]} pointerEvents="none">
+              {photos.map((uri, idx) => (
+                <View key={uri} style={[styles.pageDot, idx === photoIndex && styles.pageDotOn]} />
+              ))}
             </View>
-          </View>
+          ) : null}
         </View>
 
-        {/* Content Body: who they are, how to start, their photos — nothing else. */}
-        <View style={styles.bodyContent}>
-          <Text style={styles.name}>{profile.name}</Text>
+        {/* The details, in a sheet that sits over the photo. */}
+        <View style={styles.sheet}>
+          <View style={styles.grab} />
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={2}>{profile.name}</Text>
+            <OnlineDot size={9} />
+          </View>
+          <Text style={styles.metaLine} numberOfLines={1}>
+            {[profile.occupation, profile.categoryDisplayName || profile.category].filter(Boolean).join(' · ')}
+          </Text>
           {profile.tagline ? <Text style={styles.tagline}>{profile.tagline}</Text> : null}
+
+          {facts.length > 0 ? (
+            <View style={styles.factsRow}>
+              {facts.map((f) => (
+                <StatTile key={f.label} value={f.value} label={f.label} />
+              ))}
+            </View>
+          ) : null}
 
           {/* Creator Attribution */}
           {profile.creator ? (
             <TouchableOpacity
               style={styles.creatorRow}
-              onPress={() =>
-                navigation.navigate('CreatorProfile', { username: profile.creator!.username })
-              }
+              onPress={() => navigation.navigate('CreatorProfile', { username: profile.creator!.username })}
               activeOpacity={0.8}
             >
               <Text style={styles.creatorLabel}>Created by</Text>
@@ -294,7 +346,7 @@ export const CharacterDetailScreen: React.FC = () => {
               {profile.creator.isVerified && (
                 <Badge
                   label="Verified"
-                  icon={<Icon name="check" size={10} color="#000000" />}
+                  icon={<Icon name="check" size={10} color={darkThemeColors.accentText} />}
                   variant="verified"
                   size="sm"
                 />
@@ -302,10 +354,27 @@ export const CharacterDetailScreen: React.FC = () => {
             </TouchableOpacity>
           ) : null}
 
+          {/* One-tap first messages. */}
+          {starters.length > 0 && (
+            <View style={styles.sectionBlock}>
+              <SectionLabel style={styles.sectionLabel}>Start with</SectionLabel>
+              <View style={styles.startersWrap}>
+                {starters.map((prompt, idx) => (
+                  <TouchableOpacity key={idx} style={styles.starterPill} activeOpacity={0.8} onPress={() => handleStartChat(prompt)}>
+                    <Text style={styles.starterPromptText} numberOfLines={2}>
+                      “{prompt}”
+                    </Text>
+                    <Icon name="arrow-up" size={16} color={darkThemeColors.textPrimary} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+
           {/* About: three lines, the rest on tap. */}
           {about ? (
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>About</Text>
+              <SectionLabel style={styles.sectionLabel}>About</SectionLabel>
               <Text style={styles.descriptionText} numberOfLines={aboutOpen ? undefined : 3}>
                 {about}
               </Text>
@@ -317,49 +386,6 @@ export const CharacterDetailScreen: React.FC = () => {
             </View>
           ) : null}
 
-          {/* Two ways to say hi. */}
-          {starters.length > 0 && (
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>Say hi</Text>
-              <View style={styles.startersWrap}>
-                {starters.map((prompt, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={styles.starterPill}
-                    activeOpacity={0.8}
-                    onPress={() => handleStartChat(prompt)}
-                  >
-                    <Text style={styles.starterPromptText} numberOfLines={2}>{prompt}</Text>
-                    <Icon name="arrow-right" size={16} color={darkThemeColors.accent} />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* Their own photos only — never stock fillers. */}
-          {gallery.length > 0 && (
-            <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>Photos</Text>
-              {/* Three tall photos per row, like a profile grid. Just to look at — no tap. */}
-              <View style={styles.galleryGrid}>
-                {gallery.map((imgUrl, idx) => (
-                  <View key={imgUrl} style={[styles.galleryCard, { width: galleryTile, height: Math.round(galleryTile * 1.6) }]}>
-                    <Image
-                      source={{ uri: thumb(imgUrl, galleryTile) || '', cache: 'force-cache' }}
-                      style={styles.galleryImage}
-                      resizeMode="cover"
-                      blurRadius={ageRestricted(profile) ? AGE_BLUR_RADIUS : 0}
-                      onError={() => setBrokenPhotos((b) => [...b, imgUrl])}
-                      accessibilityLabel={`Photo ${idx + 1} of ${profile.name}`}
-                    />
-                  </View>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* Tags */}
           {tags.length > 0 && (
             <View style={styles.tagsContainer}>
               {tags.map((tag) => (
@@ -370,34 +396,20 @@ export const CharacterDetailScreen: React.FC = () => {
             </View>
           )}
 
-          {/* Similar Companions */}
           {profile.similarCharacters.length > 0 && (
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>You might also like</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.similarScroll}
-              >
+              <SectionLabel style={styles.sectionLabel}>You might also like</SectionLabel>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.similarScroll}>
                 {profile.similarCharacters.map((sim) => (
-                  <TouchableOpacity
-                    key={sim.id}
-                    style={styles.similarCard}
-                    activeOpacity={0.8}
-                    onPress={() => handleOpenSimilar(sim)}
-                  >
-                    <Avatar
-                      uri={sim.avatarUrl}
+                  <TouchableOpacity key={sim.id} style={styles.similarCard} activeOpacity={0.8} onPress={() => handleOpenSimilar(sim)}>
+                    <FallbackImage
+                      uris={[thumb(sim.coverImageUrl, 120), thumb(sim.avatarUrl, 120)]}
                       name={sim.name}
-                      size="lg"
+                      style={styles.similarImage}
                       blurRadius={ageRestricted(sim) ? AGE_BLUR_RADIUS : 0}
                     />
-                    <Text style={styles.similarName} numberOfLines={1}>
-                      {sim.name}
-                    </Text>
-                    <Text style={styles.similarCategory} numberOfLines={1}>
-                      {sim.categoryDisplayName || sim.category}
-                    </Text>
+                    <Text style={styles.similarName} numberOfLines={1}>{sim.name}</Text>
+                    <Text style={styles.similarCategory} numberOfLines={1}>{sim.categoryDisplayName || sim.category}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -409,8 +421,8 @@ export const CharacterDetailScreen: React.FC = () => {
       {/* Back / report / share / like: pinned below the status bar, above the scrolling page (inside the
           scroll view they sat under the status bar on tall-status-bar phones and taps never reached them). */}
       {/* A soft dark fade behind the buttons, so page text scrolling under them stays out of the way. */}
-      <View style={[styles.topScrim, { height: insets.top + 72 }]} pointerEvents="none">
-        <GradientFill vertical colors={[['#0B0D13', 1], ['#0B0D13', 0.94], ['#0B0D13', 0]]} />
+      <View style={[styles.topScrim, { height: insets.top + 64 }, scrolledPastPhoto && styles.topScrimSolid]} pointerEvents="none">
+        <GradientFill vertical colors={[['#000000', 0.55], ['#000000', 0]]} />
       </View>
       <View style={[styles.topActionsRow, { top: insets.top + 8 }]} pointerEvents="box-none">
         <IconButton
@@ -487,21 +499,21 @@ export const CharacterDetailScreen: React.FC = () => {
       {/* Primary Sticky Bottom CTA */}
       <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom + 8, 20) }]}>
         <View style={styles.bottomBarInner}>
-          <TouchableOpacity
-            style={styles.startChattingBtn}
+          <Button
+            size="lg"
+            fullWidth
+            variant={profile.isLockedForUser && !ageRestricted(profile) ? 'premium' : 'primary'}
             onPress={() => handleStartChat()}
-            activeOpacity={0.88}
-          >
-            <Text style={styles.startChattingBtnText}>
-              {ageRestricted(profile)
+            label={
+              ageRestricted(profile)
                 ? '18+ only'
                 : profile.isLockedForUser
                 ? 'Unlock with Premium'
                 : profile.existingConversationId
-                ? 'Continue chat'
-                : 'Start chat'}
-            </Text>
-          </TouchableOpacity>
+                ? `Continue with ${profile.name.split(' ')[0]}`
+                : `Chat with ${profile.name.split(' ')[0]}`
+            }
+          />
         </View>
       </View>
     </View>
@@ -509,247 +521,103 @@ export const CharacterDetailScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: darkThemeColors.background,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  heroContainer: {
-    height: 280,
-    position: 'relative',
-  },
-  coverImage: {
-    width: '100%',
-    height: '100%',
-  },
-  heroGradientOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(11, 13, 19, 0.45)',
-  },
+  container: { flex: 1, backgroundColor: darkThemeColors.background },
+  scrollView: { flex: 1 },
+  heroContainer: { position: 'relative', backgroundColor: darkThemeColors.surface },
+  pageDots: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 5 },
+  pageDot: { width: 18, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  pageDotOn: { backgroundColor: darkThemeColors.textPrimary },
   topScrim: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 9, elevation: 9 },
+  topScrimSolid: { backgroundColor: darkThemeColors.background, borderBottomWidth: 1, borderBottomColor: darkThemeColors.borderSubtle },
   topActionsRow: {
     position: 'absolute',
     zIndex: 10,
     elevation: 10,
-    left: spacing.lg,
-    right: spacing.lg,
+    left: layout.gutter,
+    right: layout.gutter,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  topRightActions: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  favoritedBtn: {
-    borderColor: '#EF4444',
-  },
-  avatarSection: {
-    position: 'absolute',
-    bottom: -40,
-    left: spacing.lg,
-    right: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-  },
-  avatarBorder: {
-    borderWidth: 3,
-    borderColor: darkThemeColors.background,
-    borderRadius: 52,
-  },
-  identityBadges: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    marginBottom: spacing.xs,
-  },
-  bodyContent: {
-    marginTop: 50,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 120,
-  },
-  name: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: darkThemeColors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: 15,
-    lineHeight: 21,
-    color: darkThemeColors.textMuted,
-    marginTop: spacing.xs,
-  },
-  creatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.xs,
-    gap: 6,
-  },
-  creatorLabel: {
-    fontSize: 12,
-    color: darkThemeColors.textMuted,
-  },
-  creatorName: {
-    fontSize: 12,
-    color: darkThemeColors.accent,
-    fontWeight: '700',
-  },
-  sectionBlock: {
-    marginTop: spacing.xl,
-  },
-  sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: darkThemeColors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  startersWrap: {
-    gap: spacing.sm,
-  },
-  starterPill: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    alignItems: 'center',
-    backgroundColor: darkThemeColors.surfaceElevated,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
-  },
-  starterPromptText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: darkThemeColors.textSecondary,
-    flex: 1,
-  },
-  descriptionText: {
-    fontSize: 14,
-    lineHeight: 21,
-    color: darkThemeColors.textSecondary,
-  },
-  moreText: { marginTop: 6, fontSize: 13, fontWeight: '700', color: darkThemeColors.accent },
-  galleryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GALLERY_GAP },
-  tagsContainer: {
-    marginTop: spacing.lg,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  tagChip: {
-    backgroundColor: darkThemeColors.surfaceElevated,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
-  },
-  tagChipText: {
-    fontSize: 11,
-    color: darkThemeColors.textMuted,
-  },
-  similarScroll: {
-    gap: spacing.md,
-  },
-  similarCard: {
-    width: 80,
-    alignItems: 'center',
-  },
-  similarName: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: darkThemeColors.textPrimary,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-  },
-  similarCategory: {
-    fontSize: 10,
-    color: darkThemeColors.textMuted,
-    textAlign: 'center',
-  },
-  reasonPicker: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: spacing.md,
-  },
-  reasonChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radius.sm,
-    backgroundColor: darkThemeColors.surface,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
-  },
-  reasonChipActive: {
-    backgroundColor: darkThemeColors.accentMuted,
-    borderColor: darkThemeColors.accent,
-  },
-  reasonChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: darkThemeColors.textSecondary,
-  },
-  reasonChipTextActive: {
-    color: darkThemeColors.accent,
-  },
-  modalTextInput: {
-    backgroundColor: darkThemeColors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    color: darkThemeColors.textPrimary,
-    fontSize: 13,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderSubtle,
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#0B0713',
-    borderTopWidth: 1,
-    borderTopColor: '#1F142E',
-    paddingHorizontal: spacing.lg,
-    paddingTop: 12,
-  },
-  bottomBarInner: {
+  topRightActions: { flexDirection: 'row', gap: 8 },
+  favoritedBtn: { borderColor: darkThemeColors.danger },
+
+  sheet: {
+    marginTop: -36,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: darkThemeColors.background,
+    paddingHorizontal: layout.gutter + 4,
+    paddingTop: 10,
+    maxWidth: 720,
     width: '100%',
-    maxWidth: 540,
     alignSelf: 'center',
   },
-  startChattingBtn: {
-    backgroundColor: '#7C3AED',
-    borderRadius: 16,
-    paddingVertical: 15,
+  grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: darkThemeColors.borderStrong, alignSelf: 'center', marginBottom: 16 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { ...typography.display, color: darkThemeColors.textPrimary, flexShrink: 1 },
+  metaLine: { ...typography.footnote, color: darkThemeColors.textSecondary, marginTop: 2 },
+  tagline: { ...typography.body, color: darkThemeColors.textSecondary, marginTop: 10 },
+  factsRow: { flexDirection: 'row', gap: 8, marginTop: 18 },
+
+  creatorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
+  creatorLabel: { ...typography.footnote, color: darkThemeColors.textMuted },
+  creatorName: { ...typography.footnote, color: darkThemeColors.textPrimary, fontWeight: '700' },
+
+  sectionBlock: { marginTop: 8 },
+  sectionLabel: { marginTop: 18 },
+  startersWrap: { gap: 8 },
+  starterPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#7C3AED',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  startChattingBtnText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-  },
-  galleryCard: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: '#160E26',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    backgroundColor: darkThemeColors.surface,
     borderWidth: 1,
-    borderColor: '#26173E',
+    borderColor: darkThemeColors.borderSubtle,
   },
-  galleryImage: {
-    width: '100%',
-    height: '100%',
+  starterPromptText: { flex: 1, fontSize: 15, lineHeight: 21, color: darkThemeColors.textPrimary },
+  descriptionText: { ...typography.body, color: darkThemeColors.textSecondary },
+  moreText: { fontSize: 14, fontWeight: '700', color: darkThemeColors.textPrimary, marginTop: 6 },
+  tagsContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
+  tagChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: darkThemeColors.border },
+  tagChipText: { fontSize: 13, color: darkThemeColors.textSecondary, fontWeight: '600' },
+
+  similarScroll: { gap: 10, paddingRight: layout.gutter },
+  similarCard: { width: 112 },
+  similarImage: { width: 112, height: 148, borderRadius: radius.lg, backgroundColor: darkThemeColors.surfaceElevated },
+  similarName: { fontSize: 14, fontWeight: '700', color: darkThemeColors.textPrimary, marginTop: 8 },
+  similarCategory: { fontSize: 12, color: darkThemeColors.textSecondary, marginTop: 1 },
+
+  reasonPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  reasonChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: darkThemeColors.border },
+  reasonChipActive: { backgroundColor: darkThemeColors.accent, borderColor: darkThemeColors.accent },
+  reasonChipText: { fontSize: 13, color: darkThemeColors.textSecondary, fontWeight: '600' },
+  reasonChipTextActive: { color: darkThemeColors.accentText },
+  modalTextInput: {
+    minHeight: 96,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: darkThemeColors.border,
+    backgroundColor: darkThemeColors.surfaceElevated,
+    color: darkThemeColors.textPrimary,
+    padding: 12,
+    textAlignVertical: 'top',
+    fontSize: 15,
   },
+
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 12,
+    paddingHorizontal: layout.gutter,
+    backgroundColor: darkThemeColors.background,
+    borderTopWidth: 1,
+    borderTopColor: darkThemeColors.borderSubtle,
+  },
+  bottomBarInner: { maxWidth: 720, width: '100%', alignSelf: 'center' },
 });

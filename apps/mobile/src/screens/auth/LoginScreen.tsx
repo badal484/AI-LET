@@ -6,6 +6,7 @@ import { APP_VERSION, LEGAL_URLS } from '../../config/appInfo.js';
 import { AuthHero } from '../../components/auth/AuthHero.js';
 import { GoogleButton } from '../../components/auth/GoogleButton.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * Sign in = one button: Continue with Google (owner's decision, 19 Oct 2026). Google confirms the email, so
  * there are no passwords to forget or reset; an account first made with email + password is linked to Google
@@ -69,12 +70,12 @@ export const LoginScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0614' },
+  container: { flex: 1, backgroundColor: darkThemeColors.background },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 32, maxWidth: 440, width: '100%', alignSelf: 'center' },
   actions: { marginTop: 40, gap: 14 },
-  error: { color: '#F87171', fontSize: 13, textAlign: 'center' },
-  demo: { alignItems: 'center', paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(196,181,253,0.25)' },
-  demoText: { color: '#C4B5FD', fontSize: 13, fontWeight: '600' },
-  legal: { color: '#7D7591', fontSize: 12, textAlign: 'center', marginTop: 28, lineHeight: 18 },
-  link: { color: '#C4B5FD', textDecorationLine: 'underline' },
+  error: { color: darkThemeColors.danger, fontSize: 13, textAlign: 'center' },
+  demo: { alignItems: 'center', paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: darkThemeColors.borderStrong },
+  demoText: { color: darkThemeColors.textPrimary, fontSize: 13, fontWeight: '600' },
+  legal: { color: darkThemeColors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 28, lineHeight: 18 },
+  link: { color: darkThemeColors.textPrimary, textDecorationLine: 'underline' },
 });

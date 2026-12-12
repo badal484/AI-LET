@@ -143,7 +143,7 @@ export const CharacterSelectionScreen: React.FC = () => {
                 <Text style={styles.categoryLabel}>{char.categoryDisplayName}</Text>
                 <View style={[styles.selectIndicator, isSelected && styles.selectIndicatorActive]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    {isSelected && <Icon name="check" size={10} color="#000000" />}
+                    {isSelected && <Icon name="check" size={10} color={darkThemeColors.accentText} />}
                     <Text
                       style={[
                         styles.selectIndicatorText,
@@ -168,7 +168,7 @@ export const CharacterSelectionScreen: React.FC = () => {
           onPress={() => handleStartChat()}
         >
           {isSubmitting ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
+            <ActivityIndicator size="small" color={darkThemeColors.accentText} />
           ) : (
             <Text style={styles.primaryButtonText}>Start First Conversation →</Text>
           )}
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   },
   characterCardSelected: {
     borderColor: darkThemeColors.accent,
-    backgroundColor: 'rgba(99, 102, 241, 0.08)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   cardTop: {
     flexDirection: 'row',
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   promptPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(99, 102, 241, 0.12)',
+    backgroundColor: darkThemeColors.accentMuted,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
     borderRadius: 12,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   selectIndicatorTextActive: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
   footer: {
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     ...typography.labelLarge,
-    color: '#FFFFFF',
+    color: darkThemeColors.accentText,
     fontWeight: '700',
     fontSize: 16,
   },

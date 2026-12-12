@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from './Icon.js';
 import { AppAlert } from './AppDialog.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * Romance characters for someone under 18 (the server marks them ageRestricted): still shown, but blurred with
  * "18+ only", and they can't be opened or chatted with (the server refuses too).
@@ -25,7 +26,7 @@ export function openIfAllowed<T extends { ageRestricted?: boolean; name?: string
 export const AgeRestrictedBadge: React.FC<{ compact?: boolean }> = ({ compact }) => (
   <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center]}>
     <View style={[styles.badge, compact && styles.badgeCompact]}>
-      <Icon name="lock" size={compact ? 12 : 14} color="#FFFFFF" />
+      <Icon name="lock" size={compact ? 12 : 14} color={darkThemeColors.textPrimary} />
       <Text style={[styles.text, compact && styles.textCompact]}>18+ only</Text>
     </View>
   </View>
@@ -45,6 +46,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.25)',
   },
   badgeCompact: { paddingHorizontal: 8, paddingVertical: 4, gap: 4 },
-  text: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  text: { color: darkThemeColors.textPrimary, fontSize: 13, fontWeight: '800' },
   textCompact: { fontSize: 11 },
 });

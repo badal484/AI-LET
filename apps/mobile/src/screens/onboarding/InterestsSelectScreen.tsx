@@ -85,7 +85,7 @@ export const InterestsSelectScreen: React.FC = () => {
                 </View>
                 {isSelected && (
                   <View style={styles.checkBadge}>
-                    <Icon name="check" size={10} color="#000000" />
+                    <Icon name="check" size={10} color={darkThemeColors.accentText} />
                   </View>
                 )}
               </View>
@@ -107,7 +107,7 @@ export const InterestsSelectScreen: React.FC = () => {
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.primaryButtonText}>Continue</Text>
-            <Icon name="arrow-right" size={14} color="#000000" />
+            <Icon name="arrow-right" size={14} color={darkThemeColors.accentText} />
           </View>
         </TouchableOpacity>
 
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   },
   categoryCardSelected: {
     borderColor: darkThemeColors.accent,
-    backgroundColor: 'rgba(99, 102, 241, 0.09)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   checkText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     ...typography.labelLarge,
-    color: '#FFFFFF',
+    color: darkThemeColors.accentText,
     fontWeight: '700',
     fontSize: 16,
   },

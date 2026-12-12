@@ -123,7 +123,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
                 <Icon
                   name={isFavorited ? 'heart-filled' : 'heart'}
                   size={18}
-                  color={isFavorited ? '#ef4444' : '#ffffff'}
+                  color={isFavorited ? darkThemeColors.danger : '#ffffff'}
                 />
               </TouchableOpacity>
             )}
@@ -181,7 +181,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           <Icon
             name={isFavorited ? 'heart-filled' : 'heart'}
             size={18}
-            color={isFavorited ? '#ef4444' : '#ffffff'}
+            color={isFavorited ? darkThemeColors.danger : '#ffffff'}
           />
         </TouchableOpacity>
       )}
@@ -417,6 +417,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   favoritedIcon: {
-    color: '#EF4444',
+    color: darkThemeColors.danger,
   },
 });

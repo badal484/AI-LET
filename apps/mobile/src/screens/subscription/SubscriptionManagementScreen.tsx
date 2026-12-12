@@ -3,16 +3,16 @@ import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 // React Native's own SafeAreaView is deprecated and ignores Android's system bars under edge-to-edge.
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { darkThemeColors, spacing } from '../../theme/index.js';
+import { darkThemeColors, spacing, layout } from '../../theme/index.js';
 import { useBillingStore } from '../../stores/billingStore.js';
 import { StoreBilling } from '../../services/storeBilling.js';
 import {
   Icon,
-  IconButton,
   Skeleton,
   ToastService,
   type IconName,
 } from '../../components/common/index.js';
+import { ScreenHeader } from '../../components/common/Kit.js';
 import { PromoCodeBox } from '../../components/PromoCodeBox.js';
 import { CoinStoreSheet } from '../../components/billing/CoinStoreSheet.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
@@ -60,16 +60,16 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
   const coins = creditWallet?.availableBalance ?? 0;
 
   const pill: { label: string; color: string; bg: string } = !isPremium
-    ? { label: 'Not active', color: '#C9C2D9', bg: 'rgba(255,255,255,0.08)' }
+    ? { label: 'Not active', color: darkThemeColors.textSecondary, bg: 'rgba(255,255,255,0.08)' }
     : status === 'past_due' || status === 'grace_period'
-      ? { label: 'Payment problem', color: '#FBBF24', bg: 'rgba(251,191,36,0.14)' }
+      ? { label: 'Payment problem', color: darkThemeColors.gold, bg: darkThemeColors.goldBg }
       : ending
-        ? { label: 'Ending', color: '#FBBF24', bg: 'rgba(251,191,36,0.14)' }
+        ? { label: 'Ending', color: darkThemeColors.gold, bg: darkThemeColors.goldBg }
         : viaPromo
-          ? { label: 'Gift 🎁', color: '#F9A8D4', bg: 'rgba(236,72,153,0.16)' }
+          ? { label: 'Gift 🎁', color: darkThemeColors.textPrimary, bg: 'rgba(255, 255, 255, 0.14)' }
           : status === 'trialing'
-            ? { label: 'First day', color: '#C4B5FD', bg: 'rgba(139,92,246,0.18)' }
-            : { label: 'Active', color: '#34D399', bg: 'rgba(52,211,153,0.14)' };
+            ? { label: 'First day', color: darkThemeColors.textPrimary, bg: 'rgba(255, 255, 255, 0.14)' }
+            : { label: 'Active', color: darkThemeColors.success, bg: darkThemeColors.successBg };
 
   const viaUpi = String(subscription?.provider ?? '') === 'razorpay';
 
@@ -181,34 +181,21 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
         <GradientFill
           radial
           colors={[
-            ['#A855F7', 0.26],
-            ['#EC4899', 0.07],
-            ['#0B0614', 0],
+            ['#FFFFFF', 0.10],
+            ['#FFFFFF', 0.07],
+            ['#000000', 0],
           ]}
         />
       </View>
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          {!isTab && (
-            <IconButton
-              icon="arrow-left"
-              size="sm"
-              variant="surface"
-              onPress={() => navigation.goBack()}
-              accessibilityLabel="Back"
-            />
-          )}
-          <Text style={styles.title}>Your Premium</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Your Premium" large={isTab} onBack={isTab ? undefined : () => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, isTab && { paddingBottom: layout.tabBarClearance + 24 }]} showsVerticalScrollIndicator={false}>
         {isLoading && !subscription ? (
           <Skeleton height={150} borderRadius={20} />
         ) : (
           <View style={styles.hero}>
             <View style={styles.heroTop}>
-              <Icon name="diamond" size={18} color="#C4B5FD" />
+              <Icon name="diamond" size={18} color={darkThemeColors.textPrimary} />
               <Text style={styles.heroLabel}>{isPremium ? 'PREMIUM' : 'LOVEEK PREMIUM'}</Text>
               <Text style={styles.heroBadge}>{pill.label}</Text>
             </View>
@@ -251,7 +238,7 @@ export const SubscriptionManagementScreen: React.FC<{ isTab?: boolean }> = ({ is
           <Text style={styles.coinEmoji}>🪙</Text>
           <Text style={styles.coinCount}>{coins.toLocaleString('en-IN')} coins</Text>
           <Text style={styles.coinGet}>Get more</Text>
-          <Icon name="arrow-right" size={14} color="#8E86A3" />
+          <Icon name="arrow-right" size={14} color={darkThemeColors.textSecondary} />
         </Pressable>
 
         {viaPromo ? null : viaUpi ? (
@@ -311,21 +298,21 @@ const styles = StyleSheet.create({
   hero: {
     borderRadius: 20,
     padding: 18,
-    backgroundColor: '#140F20',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
-    borderColor: 'rgba(196,181,253,0.18)',
+    borderColor: darkThemeColors.borderStrong,
   },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroLabel: { flex: 1, color: '#C4B5FD', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-  heroBadge: { color: '#B9B2CC', fontSize: 12, fontWeight: '700' },
+  heroLabel: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  heroBadge: { color: darkThemeColors.textSecondary, fontSize: 12, fontWeight: '700' },
   heroBig: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 30,
     fontWeight: '800',
     letterSpacing: -0.5,
     marginTop: 14,
   },
-  heroBigUnit: { color: '#B9B2CC', fontSize: 15, fontWeight: '600' },
+  heroBigUnit: { color: darkThemeColors.textSecondary, fontSize: 15, fontWeight: '600' },
   track: {
     height: 4,
     borderRadius: 2,
@@ -333,17 +320,17 @@ const styles = StyleSheet.create({
     marginTop: 12,
     overflow: 'hidden',
   },
-  fill: { height: 4, borderRadius: 2, backgroundColor: '#A78BFA' },
-  heroLine: { color: '#9E97B0', fontSize: 13, marginTop: 10 },
+  fill: { height: 4, borderRadius: 2, backgroundColor: darkThemeColors.surfaceHover },
+  heroLine: { color: darkThemeColors.textSecondary, fontSize: 13, marginTop: 10 },
   heroCta: {
     marginTop: 14,
     alignSelf: 'flex-start',
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.surfaceHover,
   },
-  heroCtaText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  heroCtaText: { color: darkThemeColors.textPrimary, fontSize: 14, fontWeight: '700' },
   coinRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -351,13 +338,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 16,
-    backgroundColor: '#140F20',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.07)',
   },
   coinEmoji: { fontSize: 18 },
-  coinCount: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  coinGet: { color: '#A78BFA', fontSize: 13, fontWeight: '700' },
+  coinCount: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '600' },
+  coinGet: { color: darkThemeColors.textPrimary, fontSize: 13, fontWeight: '700' },
   card: {
     backgroundColor: darkThemeColors.surface,
     borderRadius: 16,
@@ -373,7 +360,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(139,92,246,0.14)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   rowLabel: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.7 },

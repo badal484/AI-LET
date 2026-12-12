@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text } from 'react-native';
 import { Icon } from '../common/Icon.js';
 import { tapFeedback, useReduceMotion } from '../../utils/motion.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * The round button next to the message box: 🎁 when the box is empty, the send arrow once they type.
  * The two swap with a quick spin-and-scale; a press squeezes it and gives a light tap you can feel.
@@ -56,7 +57,7 @@ export const ComposerActionButton: React.FC<{ hasText: boolean; onSend: () => vo
             },
           ]}
         >
-          <Icon name="arrow-up" size={22} color="#FFFFFF" />
+          <Icon name="arrow-up" size={22} color={darkThemeColors.accentText} />
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -65,20 +66,20 @@ export const ComposerActionButton: React.FC<{ hasText: boolean; onSend: () => vo
 
 const styles = StyleSheet.create({
   circle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#A855F7',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.45,
     shadowRadius: 10,
     elevation: 6,
   },
-  giftBg: { backgroundColor: '#2A1B45', borderRadius: 26, borderWidth: 1, borderColor: 'rgba(168,85,247,0.45)' },
-  sendBg: { backgroundColor: '#8B5CF6', borderRadius: 26 },
+  giftBg: { backgroundColor: darkThemeColors.surface, borderRadius: 24, borderWidth: 1, borderColor: darkThemeColors.borderStrong },
+  sendBg: { backgroundColor: darkThemeColors.accent, borderRadius: 24 },
   icon: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  gift: { fontSize: 24 },
+  gift: { fontSize: 21 },
 });

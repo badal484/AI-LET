@@ -3,12 +3,11 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, IconButton, ToastService } from '../../components/common/index.js';
+import { Button, Icon, ToastService, ScreenHeader } from '../../components/common/index.js';
 import { api } from '../../services/api/client.js';
 import { Realtime } from '../../services/realtime/RealtimeClient.js';
-import { darkThemeColors, spacing } from '../../theme/index.js';
+import { darkThemeColors, spacing, radius } from '../../theme/index.js';
 import { LEGAL_URLS } from '../../config/appInfo.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
 
 /**
  * Help & contact us: quick answers, a message to the team, and their replies (admin console → Support).
@@ -92,15 +91,7 @@ export const HelpScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill radial colors={[['#A855F7', 0.2], ['#EC4899', 0.05], ['#0B0614', 0]]} />
-      </View>
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <IconButton icon="arrow-left" size="sm" variant="surface" onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={styles.headerTitle}>Help & contact us</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Help & contact us" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>Quick answers</Text>
@@ -185,18 +176,18 @@ const styles = StyleSheet.create({
   headerTitle: { color: darkThemeColors.textPrimary, fontSize: 20, fontWeight: '700' },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl ?? 48, gap: spacing.md, maxWidth: 640, width: '100%', alignSelf: 'center' },
   section: { color: darkThemeColors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: spacing.sm },
-  card: { backgroundColor: darkThemeColors.surface, borderRadius: 16, borderWidth: 1, borderColor: darkThemeColors.border, padding: spacing.md, gap: spacing.sm },
+  card: { backgroundColor: darkThemeColors.surface, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   faq: { paddingVertical: 2 },
   divider: { borderTopWidth: 1, borderTopColor: darkThemeColors.border, paddingTop: spacing.sm },
   faqQ: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: 6 },
   faqQText: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '600', flex: 1 },
   faqA: { color: darkThemeColors.textSecondary, fontSize: 14, lineHeight: 20, paddingBottom: 6 },
-  link: { color: '#F472B6', fontWeight: '700' },
+  link: { color: darkThemeColors.textPrimary, fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: darkThemeColors.border },
-  chipOn: { borderColor: '#EC4899', backgroundColor: 'rgba(236,72,153,0.12)' },
+  chipOn: { borderColor: darkThemeColors.borderStrong, backgroundColor: darkThemeColors.accentMuted },
   chipText: { color: darkThemeColors.textSecondary, fontSize: 13 },
-  chipTextOn: { color: '#F472B6', fontWeight: '600' },
+  chipTextOn: { color: darkThemeColors.textPrimary, fontWeight: '600' },
   input: {
     minHeight: 110,
     textAlignVertical: 'top',
@@ -215,8 +206,8 @@ const styles = StyleSheet.create({
   statusAnswered: { color: darkThemeColors.success },
   msgText: { color: darkThemeColors.textSecondary, fontSize: 14, lineHeight: 20 },
   msgWhen: { color: darkThemeColors.textMuted, fontSize: 12 },
-  reply: { marginTop: 4, borderRadius: 12, padding: spacing.md, backgroundColor: 'rgba(236,72,153,0.10)', gap: 4 },
-  replyFrom: { color: '#F472B6', fontSize: 12, fontWeight: '700' },
+  reply: { marginTop: 4, borderRadius: 12, padding: spacing.md, backgroundColor: darkThemeColors.accentMuted, gap: 4 },
+  replyFrom: { color: darkThemeColors.textPrimary, fontSize: 12, fontWeight: '700' },
   replyText: { color: darkThemeColors.textPrimary, fontSize: 14, lineHeight: 20 },
 });
 

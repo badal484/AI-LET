@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { Eye, EyeOff, Lock, Mail, UserRound, type LucideIcon } from 'lucide-react-native';
 
+import { darkThemeColors } from '../../theme/index.js';
 const ICONS: Record<'mail' | 'lock' | 'user', LucideIcon> = { mail: Mail, lock: Lock, user: UserRound };
 
 /**
@@ -27,17 +28,17 @@ export const AuthField: React.FC<
         style={[
           styles.field,
           {
-            borderColor: ring.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.08)', '#A78BFA'] }),
+            borderColor: ring.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.08)', darkThemeColors.textPrimary] }),
             backgroundColor: ring.interpolate({ inputRange: [0, 1], outputRange: ['#15111F', '#1A1428'] }),
           },
         ]}
       >
-        <Glyph size={19} color={focused ? '#C4B5FD' : '#6B6680'} strokeWidth={1.9} />
+        <Glyph size={19} color={focused ? darkThemeColors.textPrimary : '#6B6680'} strokeWidth={1.9} />
         <TextInput
           {...input}
           style={styles.input}
-          placeholderTextColor="#5E586F"
-          selectionColor="#A78BFA"
+          placeholderTextColor={darkThemeColors.textMuted}
+          selectionColor={darkThemeColors.textPrimary}
           secureTextEntry={password && !visible}
           accessibilityLabel={label}
           onFocus={(e) => {
@@ -58,7 +59,7 @@ export const AuthField: React.FC<
             accessibilityRole="button"
             accessibilityLabel={visible ? 'Hide password' : 'Show password'}
           >
-            {visible ? <EyeOff size={19} color="#8E87A3" strokeWidth={1.9} /> : <Eye size={19} color="#8E87A3" strokeWidth={1.9} />}
+            {visible ? <EyeOff size={19} color={darkThemeColors.textSecondary} strokeWidth={1.9} /> : <Eye size={19} color={darkThemeColors.textSecondary} strokeWidth={1.9} />}
           </Pressable>
         )}
       </Animated.View>
@@ -69,7 +70,7 @@ export const AuthField: React.FC<
 const styles = StyleSheet.create({
   group: { gap: 8 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  label: { color: '#B9B2CC', fontSize: 13.5, fontWeight: '700', letterSpacing: 0.2 },
+  label: { color: darkThemeColors.textSecondary, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.2 },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -79,5 +80,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     minHeight: 56,
   },
-  input: { flex: 1, color: '#FFFFFF', fontSize: 16, paddingVertical: 14 },
+  input: { flex: 1, color: darkThemeColors.textPrimary, fontSize: 16, paddingVertical: 14 },
 });

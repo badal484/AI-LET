@@ -16,6 +16,7 @@ import type { RootStackParamList } from '../../navigation/types.js';
 import { CharacterApi } from '../../services/api/characterApi.js';
 import { Icon, ToastService } from '../../components/common/index.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 type CreateCharacterScreenProps = StackScreenProps<RootStackParamList, 'CreateCharacter'>;
 
 const PRESET_AVATARS = [
@@ -191,7 +192,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
             onPress={() => navigation.goBack()}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Icon name="arrow-left" size={22} color="#FFFFFF" />
+            <Icon name="arrow-left" size={22} color={darkThemeColors.textPrimary} />
           </TouchableOpacity>
           <View style={styles.headerTitleCol}>
             <Text style={styles.headerTitle}>Create AI Companion</Text>
@@ -222,7 +223,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
                 </Text>
                 {isSelected && (
                   <View style={styles.selectedCheckBadge}>
-                    <Icon name="check" size={12} color="#FFFFFF" />
+                    <Icon name="check" size={12} color={darkThemeColors.textPrimary} />
                   </View>
                 )}
               </TouchableOpacity>
@@ -236,7 +237,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={styles.textInput}
             placeholder="https://..."
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={customAvatarInput}
             onChangeText={setCustomAvatarInput}
             autoCapitalize="none"
@@ -250,7 +251,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={styles.textInput}
             placeholder="e.g. Riya, Simran, Dr. Vikram"
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={name}
             onChangeText={setName}
           />
@@ -284,7 +285,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={styles.textInput}
             placeholder="e.g. Sweet, caring girlfriend who loves deep conversations"
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={tagline}
             onChangeText={setTagline}
           />
@@ -317,7 +318,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={[styles.textInput, styles.textArea]}
             placeholder="e.g. Know everything about Vedic astrology charts, or specialize in advising young tech founders on coding & fundraising."
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={customKnowledge}
             onChangeText={setCustomKnowledge}
             multiline
@@ -415,7 +416,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={styles.textInput}
             placeholder="e.g. Hii! Finally mil gaye hum..."
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={greeting}
             onChangeText={setGreeting}
           />
@@ -426,7 +427,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           <TextInput
             style={styles.textInput}
             placeholder="e.g. Always treat me like a beloved friend"
-            placeholderTextColor="#6B7280"
+            placeholderTextColor={darkThemeColors.textMuted}
             value={customRule}
             onChangeText={setCustomRule}
           />
@@ -440,10 +441,10 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
           activeOpacity={0.85}
         >
           {isSubmitting ? (
-            <ActivityIndicator color="#FFFFFF" size="small" />
+            <ActivityIndicator color={darkThemeColors.textPrimary} size="small" />
           ) : (
             <>
-              <Icon name="sparkles" size={20} color="#FFFFFF" />
+              <Icon name="sparkles" size={20} color={darkThemeColors.textPrimary} />
               <Text style={styles.submitButtonText}>Create & Start Chatting ✨</Text>
             </>
           )}
@@ -456,7 +457,7 @@ export const CreateCharacterScreen: React.FC<CreateCharacterScreenProps> = ({ na
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#090812',
+    backgroundColor: darkThemeColors.background,
   },
   header: {
     paddingHorizontal: 16,
@@ -481,12 +482,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     letterSpacing: 0.3,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: darkThemeColors.textSecondary,
     marginTop: 2,
   },
   scrollContent: {
@@ -498,14 +499,14 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#C084FC',
+    color: darkThemeColors.textPrimary,
     marginTop: 18,
     marginBottom: 8,
     letterSpacing: 0.2,
   },
   sectionHint: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: darkThemeColors.textSecondary,
     marginBottom: 10,
     lineHeight: 16,
   },
@@ -518,14 +519,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 8,
     borderRadius: 16,
-    backgroundColor: '#161224',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     position: 'relative',
   },
   avatarCardSelected: {
-    borderColor: '#A855F7',
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+    borderColor: darkThemeColors.borderStrong,
+    backgroundColor: darkThemeColors.accentMuted,
   },
   avatarImage: {
     width: 64,
@@ -536,12 +537,12 @@ const styles = StyleSheet.create({
   avatarCardName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     textAlign: 'center',
   },
   avatarCardRole: {
     fontSize: 10,
-    color: '#9CA3AF',
+    color: darkThemeColors.textSecondary,
     textAlign: 'center',
     marginTop: 2,
   },
@@ -552,7 +553,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#A855F7',
+    backgroundColor: darkThemeColors.surfaceHover,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -562,17 +563,17 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#E5E7EB',
+    color: darkThemeColors.textPrimary,
     marginBottom: 6,
   },
   textInput: {
-    backgroundColor: '#161224',
-    borderColor: '#2D2345',
+    backgroundColor: darkThemeColors.surfaceElevated,
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 14,
   },
   textArea: {
@@ -588,25 +589,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#191428',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
   },
   chipSelected: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#A855F7',
+    backgroundColor: darkThemeColors.surfaceHover,
+    borderColor: darkThemeColors.borderStrong,
   },
   chipText: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: darkThemeColors.textSecondary,
     fontWeight: '500',
   },
   chipTextSelected: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
   traitsContainer: {
-    backgroundColor: '#140F22',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 14,
     padding: 14,
     marginTop: 12,
@@ -620,7 +621,7 @@ const styles = StyleSheet.create({
   traitLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#D8B4FE',
+    color: darkThemeColors.textPrimary,
   },
   traitPillRow: {
     flexDirection: 'row',
@@ -630,33 +631,33 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#1E1733',
+    backgroundColor: darkThemeColors.surfaceHover,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   traitPillActive: {
-    backgroundColor: 'rgba(168, 85, 247, 0.3)',
-    borderColor: '#C084FC',
+    backgroundColor: darkThemeColors.accentMuted,
+    borderColor: darkThemeColors.borderStrong,
   },
   traitPillText: {
     fontSize: 11,
-    color: '#9CA3AF',
+    color: darkThemeColors.textSecondary,
   },
   traitPillTextActive: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontWeight: '700',
   },
   submitButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.surfaceHover,
     paddingVertical: 14,
     borderRadius: 16,
     marginTop: 28,
     gap: 8,
-    shadowColor: '#7C3AED',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
@@ -666,7 +667,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   submitButtonText: {
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },

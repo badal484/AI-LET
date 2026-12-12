@@ -1,55 +1,62 @@
+/**
+ * Loveek "Noir": pure black, white for every action, greys for everything else. Colour is kept only where it
+ * means something: online (green), coins (gold), danger (red). Character photos carry the colour.
+ */
 export const palette = {
-  // Deep space dark neutral tokens
-  neutral950: '#07090E',
-  neutral900: '#0D1117',
-  neutral850: '#161B22',
-  neutral800: '#21262D',
-  neutral700: '#30363D',
-  neutral600: '#484F58',
-  neutral400: '#8B949E',
-  neutral200: '#C9D1D9',
-  neutral100: '#F0F6FC',
+  black: '#000000',
+  neutral950: '#000000',
+  neutral925: '#0A0A0A',
+  neutral900: '#121212',
+  neutral850: '#1A1A1A',
+  neutral800: '#232323',
+  neutral700: '#2E2E2E',
+  neutral600: '#4A4A4A',
+  neutral500: '#6E6E6E',
+  neutral400: '#8C8C8C',
+  neutral300: '#A8A8A8',
+  neutral200: '#D4D4D4',
+  neutral100: '#F2F2F2',
   neutral0: '#FFFFFF',
 
-  // Curated editorial brand accents (Rose Quartz / Violet / Indigo)
-  accentPrimary: '#9D65FF',
-  accentPrimaryLight: '#B88BFF',
-  accentPrimaryDark: '#793CEE',
-  accentSecondary: '#F472B6',
-  accentTertiary: '#38BDF8',
+  // Kept for older imports: in Noir the "accent" is white.
+  accentPrimary: '#FFFFFF',
+  accentPrimaryLight: '#FFFFFF',
+  accentPrimaryDark: '#D4D4D4',
+  accentSecondary: '#D4D4D4',
+  accentTertiary: '#A8A8A8',
 
-  // Semantic Status Tokens
-  success: '#34D399',
-  warning: '#FBBF24',
-  error: '#F87171',
-  info: '#60A5FA',
+  online: '#3DD68C',
+  gold: '#F5B83D',
+  success: '#3DD68C',
+  warning: '#F5B83D',
+  error: '#FF5A5F',
+  info: '#8CB8FF',
 
-  // Glassmorphism overlays
-  glassLight: 'rgba(255, 255, 255, 0.08)',
-  glassMedium: 'rgba(255, 255, 255, 0.12)',
+  glassLight: 'rgba(255, 255, 255, 0.06)',
+  glassMedium: 'rgba(255, 255, 255, 0.10)',
   glassBorder: 'rgba(255, 255, 255, 0.14)',
-  glassDark: 'rgba(13, 17, 23, 0.75)',
+  glassDark: 'rgba(0, 0, 0, 0.72)',
 };
 
 export const colors = {
-  background: palette.neutral950,
-  backgroundSecondary: palette.neutral900,
+  background: palette.black,
+  backgroundSecondary: palette.neutral925,
   surface: palette.neutral900,
   surfaceElevated: palette.neutral850,
   surfaceHover: palette.neutral800,
   surfaceGlass: palette.glassMedium,
-  border: palette.neutral800,
-  borderSubtle: palette.neutral850,
+  border: 'rgba(255, 255, 255, 0.10)',
+  borderSubtle: 'rgba(255, 255, 255, 0.07)',
   borderGlass: palette.glassBorder,
 
-  textPrimary: palette.neutral100,
-  textSecondary: palette.neutral200,
-  textMuted: palette.neutral400,
+  textPrimary: palette.neutral0,
+  textSecondary: palette.neutral300,
+  textMuted: palette.neutral500,
   textDisabled: palette.neutral600,
 
-  accent: palette.accentPrimary,
-  accentHover: palette.accentPrimaryLight,
-  accentText: palette.neutral0,
+  accent: palette.neutral0,
+  accentHover: palette.neutral200,
+  accentText: palette.black,
 
   success: palette.success,
   warning: palette.warning,
@@ -112,12 +119,12 @@ export const spacing = {
 
 export const radius = {
   none: 0,
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  xs: 6,
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 22,
+  xxl: 28,
   full: 9999,
 } as const;
 

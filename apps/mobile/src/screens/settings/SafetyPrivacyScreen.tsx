@@ -2,13 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Icon, IconButton, type IconName } from '../../components/common/index.js';
+import { Icon, type IconName, ScreenHeader } from '../../components/common/index.js';
 import { privacyApi, type BlockedItem } from '../../services/api/privacyApi.js';
 import { useAuthStore } from '../../stores/authStore.js';
-import { darkThemeColors, spacing } from '../../theme/index.js';
+import { darkThemeColors, spacing, radius } from '../../theme/index.js';
 import { LEGAL_URLS } from '../../config/appInfo.js';
 import { AppAlert } from '../../components/common/AppDialog.js';
-import { GradientFill } from '../../components/common/GradientFill.js';
 
 /**
  * Privacy & account, kept to what people actually need: making the characters forget them, characters
@@ -104,15 +103,7 @@ export const SafetyPrivacyScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right', 'bottom']}>
-      <View style={styles.glow} pointerEvents="none">
-        <GradientFill radial colors={[['#A855F7', 0.2], ['#EC4899', 0.05], ['#0B0614', 0]]} />
-      </View>
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <IconButton icon="arrow-left" size="sm" variant="surface" onPress={() => navigation.goBack()} accessibilityLabel="Back" />
-          <Text style={styles.title}>Privacy & account</Text>
-        </View>
-      </View>
+      <ScreenHeader title="Privacy & account" onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.note}>
@@ -156,16 +147,16 @@ const styles = StyleSheet.create({
   title: { color: darkThemeColors.textPrimary, fontSize: 20, fontWeight: '700' },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: 48, maxWidth: 560, width: '100%', alignSelf: 'center' },
   note: { color: darkThemeColors.textSecondary, fontSize: 13, lineHeight: 19 },
-  card: { backgroundColor: darkThemeColors.surface, borderRadius: 16, borderWidth: 1, borderColor: darkThemeColors.border, paddingHorizontal: spacing.md },
+  card: { backgroundColor: darkThemeColors.surface, borderRadius: radius.lg, paddingHorizontal: spacing.md },
   cardTitle: { color: darkThemeColors.textMuted, fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', paddingTop: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 14 },
   rowBorder: { borderTopWidth: 1, borderTopColor: darkThemeColors.border },
   pressed: { opacity: 0.7 },
-  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
-  iconDanger: { backgroundColor: 'rgba(239,68,68,0.12)' },
+  icon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: darkThemeColors.accentMuted },
+  iconDanger: { backgroundColor: darkThemeColors.dangerBg },
   rowTitle: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '600' },
   rowSub: { color: darkThemeColors.textMuted, fontSize: 12, marginTop: 2 },
-  unblock: { color: '#F472B6', fontSize: 14, fontWeight: '600' },
+  unblock: { color: darkThemeColors.textPrimary, fontSize: 14, fontWeight: '600' },
 });
 
 const legalLinks = StyleSheet.create({

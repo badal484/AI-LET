@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   },
   unreadNotificationCard: {
     borderColor: darkThemeColors.accent,
-    backgroundColor: 'rgba(157, 101, 255, 0.04)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   cardHeader: {
     flexDirection: 'row',

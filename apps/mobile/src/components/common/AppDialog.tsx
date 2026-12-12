@@ -4,6 +4,7 @@ import { prefersReducedMotion, tapFeedback } from '../../utils/motion.js';
 import { GradientFill } from './GradientFill.js';
 import { Icon } from './Icon.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * Loveek's own dialog, instead of Android's grey system alert: the app's dark card, a clear title, a filled main
  * button, a quiet Cancel and a red button for destructive actions ("Forget me", "Delete account").
@@ -109,9 +110,9 @@ export const DialogHost: React.FC = () => {
           accessibilityRole="alert"
           accessibilityViewIsModal
         >
-          <GradientFill radial colors={risky ? [['#E5484D', 0.22], ['#E5484D', 0.04], ['#1A1428', 0]] : [['#A855F7', 0.28], ['#EC4899', 0.06], ['#1A1428', 0]]} />
+          <GradientFill radial colors={risky ? [[darkThemeColors.danger, 0.22], [darkThemeColors.danger, 0.04], ['#1A1428', 0]] : [['#FFFFFF', 0.10], ['#FFFFFF', 0.06], ['#1A1428', 0]]} />
           <View style={[styles.badge, risky ? styles.badgeRisky : styles.badgeCalm]}>
-            <Icon name={risky ? 'warning' : 'sparkles'} size={22} color={risky ? '#FCA5A5' : '#E9D5FF'} />
+            <Icon name={risky ? 'warning' : 'sparkles'} size={22} color={risky ? darkThemeColors.textPrimary : darkThemeColors.textPrimary} />
           </View>
           <Text style={styles.title}>{current.title}</Text>
           {current.message ? <Text style={styles.message}>{current.message}</Text> : null}
@@ -135,8 +136,8 @@ export const DialogHost: React.FC = () => {
                   ]}
                   accessibilityRole="button"
                 >
-                  {finalKind === 'main' && <GradientFill colors={['#7C3AED', '#DB2777']} />}
-                  {finalKind === 'danger' && <GradientFill colors={['#EF4444', '#BE185D']} />}
+                  {finalKind === 'main' && <GradientFill colors={[darkThemeColors.textMuted, darkThemeColors.textMuted]} />}
+                  {finalKind === 'danger' && <GradientFill colors={[darkThemeColors.danger, darkThemeColors.surfaceHover]} />}
                   <Text style={[styles.buttonText, finalKind === 'quiet' && styles.quietText]} numberOfLines={2}>
                     {b.text ?? 'OK'}
                   </Text>
@@ -155,29 +156,29 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#1A1428',
+    backgroundColor: darkThemeColors.surfaceElevated,
     borderRadius: 28,
     paddingHorizontal: 22,
     paddingTop: 24,
     paddingBottom: 18,
     borderWidth: 1,
-    borderColor: 'rgba(196,181,253,0.2)',
+    borderColor: darkThemeColors.borderStrong,
     overflow: 'hidden',
     alignItems: 'stretch',
   },
   badge: { alignSelf: 'center', width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginBottom: 14, borderWidth: 1 },
-  badgeCalm: { backgroundColor: 'rgba(168,85,247,0.2)', borderColor: 'rgba(216,180,254,0.35)' },
-  badgeRisky: { backgroundColor: 'rgba(239,68,68,0.16)', borderColor: 'rgba(252,165,165,0.35)' },
-  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
-  message: { color: '#C9C2D9', fontSize: 15, lineHeight: 22, marginTop: 8, textAlign: 'center' },
+  badgeCalm: { backgroundColor: darkThemeColors.accentMuted, borderColor: darkThemeColors.borderStrong },
+  badgeRisky: { backgroundColor: darkThemeColors.dangerBg, borderColor: darkThemeColors.borderStrong },
+  title: { color: darkThemeColors.textPrimary, fontSize: 20, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center' },
+  message: { color: darkThemeColors.textSecondary, fontSize: 15, lineHeight: 22, marginTop: 8, textAlign: 'center' },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 20 },
   buttonsStacked: { flexDirection: 'column' },
   button: { minHeight: 50, borderRadius: 16, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   buttonFlex: { flex: 1 },
-  main: { backgroundColor: '#8B5CF6' },
-  danger: { backgroundColor: '#E5484D' },
+  main: { backgroundColor: darkThemeColors.surfaceHover },
+  danger: { backgroundColor: darkThemeColors.danger },
   quiet: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  quietText: { color: '#E6E0F2' },
+  buttonText: { color: darkThemeColors.textPrimary, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  quietText: { color: darkThemeColors.textPrimary },
 });

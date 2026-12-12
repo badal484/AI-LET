@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: darkThemeColors.dangerBg,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.md,

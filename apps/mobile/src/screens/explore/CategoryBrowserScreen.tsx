@@ -14,6 +14,7 @@ import { PressableScale } from '../../components/common/PressableScale.js';
 import { FallbackImage } from '../../components/common/FallbackImage.js';
 import { thumb, prefetchImages } from '../../utils/thumb.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 type NavigationProp = StackNavigationProp<RootStackParamList>;
 type CategoryRouteProp = RouteProp<RootStackParamList, 'CategoryBrowser'>;
 
@@ -150,11 +151,11 @@ export const CategoryBrowserScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0614' },
+  container: { flex: 1, backgroundColor: darkThemeColors.background },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: GUTTER, paddingBottom: 12 },
   headerTitleWrap: { flex: 1 },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
-  headerSubtitle: { fontSize: 13, color: '#9CA3AF', marginTop: 1 },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: darkThemeColors.textPrimary, letterSpacing: -0.3 },
+  headerSubtitle: { fontSize: 13, color: darkThemeColors.textSecondary, marginTop: 1 },
   tagsBar: { flexGrow: 0, marginBottom: 6 },
   tagsScroll: { paddingHorizontal: GUTTER, gap: 8, paddingVertical: 4 },
   filterPill: {
@@ -165,28 +166,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
-  filterPillActive: { backgroundColor: 'rgba(168,85,247,0.22)', borderColor: '#A855F7' },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#C9C2D9' },
-  filterTextActive: { color: '#FFFFFF' },
+  filterPillActive: { backgroundColor: darkThemeColors.accentMuted, borderColor: darkThemeColors.borderStrong },
+  filterText: { fontSize: 13, fontWeight: '600', color: darkThemeColors.textSecondary },
+  filterTextActive: { color: darkThemeColors.textPrimary },
   listContent: { paddingHorizontal: GUTTER, paddingTop: 8, gap: GAP },
   row: { gap: GAP },
   skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP, paddingHorizontal: GUTTER, paddingTop: 8 },
-  card: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#160E25' },
+  card: { borderRadius: 16, overflow: 'hidden', backgroundColor: darkThemeColors.surfaceElevated },
   cardImage: { width: '100%', height: '100%' },
   cardBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 11 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   cardName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: darkThemeColors.textPrimary,
     flexShrink: 1,
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-  onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' },
+  onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: darkThemeColors.online },
   cardTagline: { fontSize: 11, lineHeight: 15, color: 'rgba(255,255,255,0.82)', marginTop: 3 },
   emptyContainer: { alignItems: 'center', paddingVertical: 60 },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: '#FFFFFF', marginBottom: 6 },
-  emptySubtitle: { fontSize: 13, color: '#9CA3AF' },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: darkThemeColors.textPrimary, marginBottom: 6 },
+  emptySubtitle: { fontSize: 13, color: darkThemeColors.textSecondary },
 });

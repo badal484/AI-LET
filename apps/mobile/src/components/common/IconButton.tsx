@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     borderColor: darkThemeColors.background,
   },
   badgeText: {
-    color: '#000000',
+    color: darkThemeColors.accentText,
     fontSize: 9,
     fontWeight: '800',
   },

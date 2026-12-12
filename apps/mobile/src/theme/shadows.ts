@@ -22,6 +22,13 @@ export const shadows: Record<string, ViewStyle> = {
     shadowRadius: 8,
     elevation: 4,
   },
+  float: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 12,
+  },
   glass: {
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },

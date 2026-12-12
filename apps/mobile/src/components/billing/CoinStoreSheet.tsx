@@ -8,6 +8,7 @@ import { tapFeedback } from '../../utils/motion.js';
 import { GradientFill } from '../common/GradientFill.js';
 import { loadUpiConfig, payWithRazorpay, rupees } from '../../services/razorpayCheckout.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * "Get coins": the three Google Play coin packs. Coins pay for gifts and for messages beyond the daily
  * allowance. Prices are Play's own (localized); how many coins each pack gives is our server's.
@@ -101,7 +102,7 @@ export const CoinStoreSheet: React.FC<{ visible: boolean; onClose: () => void; r
         {/* A glowing coin and what they have now. */}
         <View style={styles.hero}>
           <View style={styles.heroGlow} pointerEvents="none">
-            <GradientFill radial colors={[['#F59E0B', 0.45], ['#A855F7', 0.18], ['#130D22', 0]]} />
+            <GradientFill radial colors={[[darkThemeColors.gold, 0.45], ['#FFFFFF', 0.10], ['#130D22', 0]]} />
           </View>
           <Text style={styles.heroCoin}>🪙</Text>
           <Text style={styles.heroTitle}>Get Coins</Text>
@@ -120,7 +121,7 @@ export const CoinStoreSheet: React.FC<{ visible: boolean; onClose: () => void; r
         ) : null}
 
         {packs === null ? (
-          <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 28 }} />
+          <ActivityIndicator color={darkThemeColors.textPrimary} style={{ marginVertical: 28 }} />
         ) : packs.length === 0 ? (
           <Text style={styles.empty}>Coin packs aren't available right now. Please try again later.</Text>
         ) : (
@@ -137,7 +138,7 @@ export const CoinStoreSheet: React.FC<{ visible: boolean; onClose: () => void; r
                   accessibilityRole="button"
                   accessibilityLabel={`${pack.coins} coins for ${displayPrice}`}
                 >
-                  {best && <GradientFill colors={[['#8B5CF6', 0.6], ['#EC4899', 0.45]]} vertical />}
+                  {best && <GradientFill colors={[['#FFFFFF', 0.10], ['#FFFFFF', 0.10]]} vertical />}
                   
                   {BADGE[pack.id] ? (
                     <View style={[styles.ribbon, best && styles.ribbonBest]}>
@@ -156,7 +157,7 @@ export const CoinStoreSheet: React.FC<{ visible: boolean; onClose: () => void; r
 
                   <View style={[styles.pricePill, best && styles.pricePillBest]}>
                     {busy === pack.id ? (
-                      <ActivityIndicator color={best ? '#4C1D95' : '#FFFFFF'} size="small" />
+                      <ActivityIndicator color={best ? darkThemeColors.surfaceHover : '#FFFFFF'} size="small" />
                     ) : (
                       <Text style={[styles.priceText, best && styles.priceTextBest]}>{displayPrice}</Text>
                     )}
@@ -176,31 +177,31 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingTop: 2, paddingBottom: 6 },
   heroGlow: { position: 'absolute', top: -30, left: -40, right: -40, height: 180 },
   heroCoin: { fontSize: 46 },
-  heroTitle: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', marginTop: 4, letterSpacing: -0.3 },
+  heroTitle: { color: darkThemeColors.textPrimary, fontSize: 23, fontWeight: '900', marginTop: 4, letterSpacing: -0.3 },
   balanceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    backgroundColor: darkThemeColors.goldBg,
     borderWidth: 1,
-    borderColor: 'rgba(251, 191, 36, 0.35)',
+    borderColor: darkThemeColors.goldBg,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 5,
     marginTop: 8,
   },
-  balanceLabel: { color: '#E2E8F0', fontSize: 13, fontWeight: '600' },
-  heroBalance: { color: '#FCD34D', fontSize: 13.5, fontWeight: '800' },
-  heroSub: { color: '#C4B5FD', fontSize: 13, marginTop: 7, textAlign: 'center', fontWeight: '500' },
+  balanceLabel: { color: darkThemeColors.textPrimary, fontSize: 13, fontWeight: '600' },
+  heroBalance: { color: darkThemeColors.gold, fontSize: 13.5, fontWeight: '800' },
+  heroSub: { color: darkThemeColors.textPrimary, fontSize: 13, marginTop: 7, textAlign: 'center', fontWeight: '500' },
   reasonBox: {
-    backgroundColor: 'rgba(139, 92, 246, 0.16)',
+    backgroundColor: darkThemeColors.accentMuted,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.3)',
+    borderColor: darkThemeColors.borderStrong,
   },
-  reason: { color: '#F5E9FF', fontSize: 13, textAlign: 'center', fontWeight: '600' },
-  empty: { color: '#C4B5FD', fontSize: 14, textAlign: 'center', marginVertical: 18 },
+  reason: { color: darkThemeColors.textPrimary, fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  empty: { color: darkThemeColors.textPrimary, fontSize: 14, textAlign: 'center', marginVertical: 18 },
   grid: { flexDirection: 'row', gap: 10, marginTop: 4 },
   tile: {
     flex: 1,
@@ -208,28 +209,28 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     borderRadius: 22,
     overflow: 'hidden',
-    backgroundColor: '#1E1632',
+    backgroundColor: darkThemeColors.surfaceHover,
     borderWidth: 1,
-    borderColor: 'rgba(167, 139, 250, 0.22)',
+    borderColor: darkThemeColors.borderStrong,
   },
   tileBest: {
-    borderColor: '#F472B6',
+    borderColor: darkThemeColors.borderStrong,
     borderWidth: 1.5,
-    backgroundColor: '#24143D',
+    backgroundColor: darkThemeColors.surfaceElevated,
   },
   pressed: { opacity: 0.88, transform: [{ scale: 0.97 }] },
   ribbon: {
     alignSelf: 'stretch',
     paddingVertical: 4.5,
-    backgroundColor: 'rgba(139, 92, 246, 0.32)',
+    backgroundColor: darkThemeColors.accentMuted,
     alignItems: 'center',
   },
   ribbonBest: {
-    backgroundColor: 'rgba(236, 72, 153, 0.45)',
+    backgroundColor: darkThemeColors.accentMuted,
   },
   ribbonSpace: { height: 24 },
-  ribbonText: { color: '#E9D5FF', fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
-  ribbonTextBest: { color: '#FFFFFF', fontWeight: '900' },
+  ribbonText: { color: darkThemeColors.textPrimary, fontSize: 11, fontWeight: '800', letterSpacing: 0.2 },
+  ribbonTextBest: { color: darkThemeColors.textPrimary, fontWeight: '900' },
   coinHalo: {
     width: 52,
     height: 52,
@@ -243,28 +244,28 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   tileCoin: { fontSize: 28 },
-  tileCount: { color: '#FFFFFF', fontSize: 23, fontWeight: '900', marginTop: 6 },
-  tileUnit: { color: '#D8B4FE', fontSize: 12, marginTop: -2, fontWeight: '600' },
+  tileCount: { color: darkThemeColors.textPrimary, fontSize: 23, fontWeight: '900', marginTop: 6 },
+  tileUnit: { color: darkThemeColors.textPrimary, fontSize: 12, marginTop: -2, fontWeight: '600' },
   pricePill: {
     marginTop: 12,
     minWidth: 72,
     height: 34,
     paddingHorizontal: 12,
     borderRadius: 999,
-    backgroundColor: '#7C3AED',
+    backgroundColor: darkThemeColors.surfaceHover,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#7C3AED',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.35,
     shadowRadius: 4,
     elevation: 3,
   },
   pricePillBest: {
-    backgroundColor: '#FDE047',
-    shadowColor: '#F59E0B',
+    backgroundColor: darkThemeColors.gold,
+    shadowColor: '#000000',
     shadowOpacity: 0.5,
   },
-  priceText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
-  priceTextBest: { color: '#3B0764', fontSize: 14, fontWeight: '900' },
+  priceText: { color: darkThemeColors.textPrimary, fontSize: 14, fontWeight: '900' },
+  priceTextBest: { color: darkThemeColors.textDisabled, fontSize: 14, fontWeight: '900' },
 });

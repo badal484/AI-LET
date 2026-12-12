@@ -15,6 +15,7 @@ import type { PushPermissionStatus } from '@ai-companion/types';
 import { NotificationApi } from '../api/notificationApi.js';
 import { APP_VERSION } from '../../config/appInfo.js';
 
+import { darkThemeColors } from '../../theme/index.js';
 /**
  * Push notifications (Firebase Cloud Messaging + Notifee).
  *
@@ -98,7 +99,7 @@ async function showInApp(message: RemoteMessage) {
     android: {
       channelId: str(data.channel) ?? 'messages',
       smallIcon: 'ic_notification',
-      color: '#EC4899',
+      color: darkThemeColors.textSecondary,
       pressAction: { id: 'default', launchActivity: 'default' },
       ...(image && { style: { type: AndroidStyle.BIGPICTURE, picture: image } }),
     },

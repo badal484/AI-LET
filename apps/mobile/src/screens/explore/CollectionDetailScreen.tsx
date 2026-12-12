@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   customBadge: {
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: darkThemeColors.accentMuted,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,

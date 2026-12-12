@@ -8,17 +8,34 @@ import {
   Text,
   View,
 } from 'react-native';
-import { darkThemeColors, spacing, radius } from '../../theme/index.js';
+import { darkThemeColors, premiumGradient, spacing } from '../../theme/index.js';
+import { GradientFill } from './GradientFill.js';
 
+/**
+ * The app's one button. Pill-shaped. `primary` is the white action (one per screen), `premium` the white→grey
+ * sheen for Premium, `secondary` a quiet surface, `ghost` text only, `danger` for destructive actions.
+ * (`gold` and `glass` are older names: they map to `premium` and `secondary`.)
+ */
 export interface ButtonProps extends TouchableOpacityProps {
   label: string;
-  variant?: 'primary' | 'secondary' | 'glass' | 'ghost' | 'danger' | 'gold' | 'outline';
+  variant?: 'primary' | 'secondary' | 'glass' | 'ghost' | 'danger' | 'gold' | 'outline' | 'premium';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
 }
+
+type Resolved = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline' | 'premium';
+const resolve = (v: ButtonProps['variant']): Resolved =>
+  v === 'gold' ? 'premium' : v === 'glass' ? 'secondary' : (v ?? 'primary');
+
+export const buttonTextColor = (variant: ButtonProps['variant']): string => {
+  const v = resolve(variant);
+  if (v === 'primary' || v === 'premium') return darkThemeColors.accentText;
+  if (v === 'danger') return darkThemeColors.danger;
+  return darkThemeColors.textPrimary;
+};
 
 export const Button: React.FC<ButtonProps> = ({
   label,
@@ -34,28 +51,19 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => {
   const isDisabled = disabled || isLoading;
-
-  const buttonStyles: ViewStyle[] = [
-    styles.base,
-    styles[size],
-    styles[variant],
-    fullWidth ? styles.fullWidth : {},
-    isDisabled ? styles.disabled : {},
-    style as ViewStyle,
-  ];
-
-  const getTextColor = () => {
-    if (variant === 'primary') return darkThemeColors.accentText;
-    if (variant === 'danger') return '#FFFFFF';
-    if (variant === 'ghost') return darkThemeColors.accent;
-    if (variant === 'outline') return darkThemeColors.accent;
-    if (variant === 'gold') return '#000000';
-    return darkThemeColors.textPrimary;
-  };
+  const v = resolve(variant);
+  const color = buttonTextColor(v);
 
   return (
     <TouchableOpacity
-      style={buttonStyles}
+      style={[
+        styles.base,
+        styles[size],
+        styles[v],
+        fullWidth && styles.fullWidth,
+        isDisabled && styles.disabled,
+        style as ViewStyle,
+      ]}
       disabled={isDisabled}
       activeOpacity={0.8}
       accessibilityRole="button"
@@ -64,19 +72,13 @@ export const Button: React.FC<ButtonProps> = ({
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       {...rest}
     >
+      {v === 'premium' && <GradientFill colors={premiumGradient} />}
       {isLoading ? (
-        <ActivityIndicator color={getTextColor()} size="small" />
+        <ActivityIndicator color={color} size="small" />
       ) : (
         <View style={styles.contentRow}>
           {leftIcon ? <View style={styles.iconLeft}>{leftIcon}</View> : null}
-          <Text
-            style={[
-              styles.labelText,
-              styles[`label_${size}`],
-              { color: getTextColor() },
-            ]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.labelText, styles[`label_${size}`], { color }]} numberOfLines={1}>
             {label}
           </Text>
           {rightIcon ? <View style={styles.iconRight}>{rightIcon}</View> : null}
@@ -90,83 +92,30 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.md,
-    minHeight: 44, // WCAG minimum touch target
-  },
-  fullWidth: {
-    width: '100%',
-  },
-  contentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconLeft: {
-    marginRight: spacing.sm,
-  },
-  iconRight: {
-    marginLeft: spacing.sm,
-  },
-  labelText: {
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  label_sm: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  label_md: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  label_lg: {
-    fontSize: 16,
-    lineHeight: 22,
-    fontWeight: '700',
-  },
-  sm: {
-    minHeight: 36,
-    paddingVertical: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-  },
-  md: {
+    borderRadius: 999,
+    overflow: 'hidden',
     minHeight: 44,
-    paddingVertical: spacing.sm + 4,
-    paddingHorizontal: spacing.lg,
   },
-  lg: {
-    minHeight: 52,
-    paddingVertical: spacing.md + 2,
-    paddingHorizontal: spacing.xxl,
-  },
-  primary: {
-    backgroundColor: darkThemeColors.accent,
-  },
+  fullWidth: { width: '100%' },
+  contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  iconLeft: { marginRight: spacing.sm },
+  iconRight: { marginLeft: spacing.sm },
+  labelText: { fontWeight: '700', textAlign: 'center' },
+  label_sm: { fontSize: 13, lineHeight: 18 },
+  label_md: { fontSize: 15, lineHeight: 20 },
+  label_lg: { fontSize: 16, lineHeight: 22 },
+  sm: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 14 },
+  md: { minHeight: 46, paddingVertical: 11, paddingHorizontal: 20 },
+  lg: { minHeight: 54, paddingVertical: 15, paddingHorizontal: 24 },
+  primary: { backgroundColor: darkThemeColors.accent },
+  premium: { backgroundColor: darkThemeColors.accent },
   secondary: {
-    backgroundColor: darkThemeColors.surfaceElevated,
+    backgroundColor: darkThemeColors.surface,
     borderWidth: 1,
-    borderColor: darkThemeColors.border,
+    borderColor: darkThemeColors.borderStrong,
   },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: darkThemeColors.accent,
-  },
-  glass: {
-    backgroundColor: darkThemeColors.surfaceGlass,
-    borderWidth: 1,
-    borderColor: darkThemeColors.borderGlass,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-  danger: {
-    backgroundColor: darkThemeColors.danger,
-  },
-  gold: {
-    backgroundColor: darkThemeColors.gold,
-  },
-  disabled: {
-    opacity: 0.45,
-  },
+  outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: darkThemeColors.textPrimary },
+  ghost: { backgroundColor: 'transparent' },
+  danger: { backgroundColor: darkThemeColors.dangerBg },
+  disabled: { opacity: 0.4 },
 });
