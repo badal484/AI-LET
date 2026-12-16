@@ -203,7 +203,7 @@ export class MemoryRetrieverService {
         if (isRedundant) continue;
 
         // Estimate token cost (~4 chars per token)
-        const memoryText = `- ${item.memory.content.trim()}`;
+        const memoryText = memoryLine(item.memory);
         const itemTokens = Math.ceil(memoryText.length / 4) + 2;
 
         if (accumulatedTokens + itemTokens > maxTokens) {
@@ -216,7 +216,7 @@ export class MemoryRetrieverService {
       }
 
       // 7. Format clean, untrusted prompt block
-      const promptLines = selectedMemories.map(m => `- ${m.content.trim()}`);
+      const promptLines = selectedMemories.map((m) => memoryLine(m));
       const formattedPromptBlock = promptLines.join('\n');
 
       const latencyMs = Date.now() - startTime;
@@ -272,4 +272,25 @@ export class MemoryRetrieverService {
       retrievalLatencyMs: Date.now() - startTime,
     };
   }
+}
+
+/**
+ * When the user last said it, in words ("said 3 weeks ago"). Without it a character can't tell "joined the
+ * gym yesterday" from something said four months ago, and talks about old news as if it were today.
+ */
+export function saidAgo(when: Date | string, now: Date = new Date()): string {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(when).getTime()) / 86_400_000));
+  if (days === 0) return 'said today';
+  if (days === 1) return 'said yesterday';
+  if (days < 7) return `said ${days} days ago`;
+  if (days < 30) return `said ${Math.round(days / 7)} week${Math.round(days / 7) === 1 ? '' : 's'} ago`;
+  if (days < 365) return `said ${Math.round(days / 30)} month${Math.round(days / 30) === 1 ? '' : 's'} ago`;
+  return 'said over a year ago';
+}
+
+/** One memory as a prompt line, with when it was last said (first said, or last repeated). */
+export function memoryLine(m: { content: string; createdAt: string; lastReinforcedAt?: string | null }, now: Date = new Date()): string {
+  const last = [m.createdAt, m.lastReinforcedAt].filter(Boolean).map((d) => new Date(d as string).getTime());
+  const when = last.length ? new Date(Math.max(...last)) : now;
+  return `- ${m.content.trim()} (${saidAgo(when, now)})`;
 }

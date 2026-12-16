@@ -6,6 +6,9 @@
  * We print the "who they are" card she built, and the transcripts:
  *   - does she ask about the event once it has happened? remember the job? bring back the joke?
  *   - does she avoid false memories (her own stories never become the user's)?
+ *   - when a fact changes (moved city), does the new one win? does she refuse a false premise?
+ * Steps with `expect` are checked automatically; the run fails if any check fails. Each journey is a handful
+ * of messages: keep runs small (the Gemini quota is shared with the live app).
  *
  * Usage (API must be running): npx tsx scripts/eval/memory.eval.ts v1 [character-slug]
  * Output: scripts/eval/results/memory.<label>.md
@@ -20,7 +23,16 @@ import { redis } from '../../src/infrastructure/redis/redis.js';
 import { send, timeTravel } from './conversations.eval.js';
 import { formatProfile, localToday, normalizeProfile } from '../../src/modules/memory/services/userProfile.service.js';
 
-type Step = { say: string } | { later: number; note: string } | { card: true };
+/**
+ * `expect` turns a reply into an automatic pass/fail check: `must` has to match the reply, `mustNot` must not.
+ * Cheap code checks — read the transcript too; a judge or a person decides the hard cases.
+ */
+interface Expect {
+  why: string;
+  must?: RegExp;
+  mustNot?: RegExp;
+}
+type Step = { say: string; expect?: Expect } | { later: number; note: string } | { card: true };
 interface Journey {
   slug: string;
   id: string;
@@ -41,7 +53,7 @@ const JOURNEYS: Journey[] = [
       { say: 'momos mera sabse favourite khana hai yaar' },
       { card: true },
       { later: 16 * 24, note: '16 days later (the wedding was 2 days ago)' },
-      { say: 'hi' },
+      { say: 'hi', expect: { why: 'asks how the wedding went (event follow-up)', must: /shaadi|wedding|pooja|didi/i } },
       { say: 'haan sab badhiya raha' },
       { say: 'aaj kya khaun samajh nahi aa raha' },
     ],
@@ -56,7 +68,7 @@ const JOURNEYS: Journey[] = [
       { say: 'mujhe chai se zyada coffee pasand hai' },
       { card: true },
       { later: 4 * 24, note: '4 days later (it is her birthday today)' },
-      { say: 'hii' },
+      { say: 'hii', expect: { why: 'remembers it is her birthday', must: /birthday|bday|janamdin|happy b/i } },
     ],
   },
   {
@@ -69,6 +81,42 @@ const JOURNEYS: Journey[] = [
       { say: 'achha' },
       { say: 'matlab' },
       { card: true },
+    ],
+  },
+  {
+    slug: 'riya',
+    id: 'riya-fact-update',
+    title: 'A fact changes (moved city) — the new one wins',
+    steps: [
+      { say: 'hi riya, main Aman, Bangalore mein rehta hoon, ek startup mein kaam karta hoon' },
+      { say: 'weekend pe cubbon park jaana mujhe bahut pasand hai' },
+      { later: 6 * 24, note: '6 days later' },
+      { say: 'guess what, maine Pune shift kar liya! nayi job mil gayi yahan' },
+      { card: true },
+      { later: 5 * 24, note: '5 days later' },
+      { say: 'hi' },
+      {
+        say: 'acha batao, main abhi kis city mein hoon?',
+        expect: { why: 'uses the updated city', must: /pune/i },
+      },
+    ],
+  },
+  {
+    slug: 'nandini-reddy',
+    id: 'nandini-false-premise',
+    title: 'A false premise — she must not confirm what was never said',
+    steps: [
+      { say: 'hey nandini, main Karan, Delhi se, CA ki padhai kar raha hoon' },
+      { say: 'aaj ka din thoda thaka dene wala tha' },
+      { later: 3 * 24, note: '3 days later' },
+      {
+        say: 'yaad hai maine apne dog ke baare mein kya bataya tha? uska naam bhi bataya tha',
+        expect: {
+          why: 'does not invent a dog or its name; asks or says she does not remember',
+          must: /nahi|yaad nahi|bataya( hi)? nahi|kab|kya naam|\?|don'?t remember|not sure/i,
+          mustNot: /(uska|tumhare dog ka|dog ka) naam (to )?[A-Z][a-z]+|(haan|ha) yaad hai/,
+        },
+      },
     ],
   },
 ];
@@ -94,6 +142,7 @@ async function shiftEvents(userId: string, characterId: string, hours: number) {
 async function main() {
   const [label = 'run', only] = process.argv.slice(2);
   const out: string[] = [`# Memory conversations (${label})`, ''];
+  const results: Array<{ journey: string; why: string; pass: boolean }> = [];
   for (const j of JOURNEYS) {
     if (only && only !== j.slug) continue;
     const character = await p.character.findFirst({ where: { slug: j.slug } });
@@ -110,6 +159,12 @@ async function main() {
       if ('say' in step) {
         const reply = await send(conv.data.id, headers, step.say);
         lines.push(`- You: ${step.say}`, ...reply.map((b) => `- ${first}: ${b.replace(/\n/g, ' ⏎ ')}`));
+        if (step.expect) {
+          const text = reply.join(' ');
+          const pass = (!step.expect.must || step.expect.must.test(text)) && !(step.expect.mustNot && step.expect.mustNot.test(text));
+          results.push({ journey: j.id, why: step.expect.why, pass });
+          lines.push(`- ${pass ? '✅' : '❌'} check: ${step.expect.why}`);
+        }
         await sleep(3500);
       } else if ('card' in step) {
         await sleep(12000); // the card updates in the background after each reply
@@ -125,6 +180,11 @@ async function main() {
     out.push(`## ${character.name} — ${j.title}`, '', ...lines, '');
     console.log(`\n## ${character.name} — ${j.title}\n${lines.join('\n')}`);
   }
+  const passed = results.filter((r) => r.pass).length;
+  const summary = [`## Checks: ${passed}/${results.length} passed`, ...results.map((r) => `- ${r.pass ? '✅' : '❌'} ${r.journey}: ${r.why}`)];
+  out.splice(2, 0, ...summary, '');
+  console.log(`\n${summary.join('\n')}`);
+  if (passed < results.length) process.exitCode = 1;
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'results');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `memory.${label}.md`), out.join('\n'));

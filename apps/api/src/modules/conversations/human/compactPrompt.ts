@@ -408,7 +408,7 @@ export function buildHumanPrompt(params: {
         ? `- Your coaching with them so far (what you asked them to do and how it went — follow up on the open task, use their real numbers):\n${params.progressText.trim().slice(0, 900)}`
         : '',
       params.memoriesText.trim()
-        ? `- More things they told you before (use only if relevant):\n${params.memoriesText.trim().slice(0, 1500)}`
+        ? `- More things they told you before (use only if relevant; the bracket says when — old news may have changed, so ask how it went rather than treat it as today):\n${params.memoriesText.trim().slice(0, 1500)}`
         : '',
       params.profileText?.trim() || params.memoriesText.trim()
         ? '- That is ALL you know about their life — anything else, ask. Never invent people, dates or plans of theirs.'

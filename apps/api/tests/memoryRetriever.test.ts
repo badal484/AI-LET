@@ -104,6 +104,7 @@ describe('Phase 5: Memory Hybrid Retrieval & Ranking Engine', () => {
     expect(result.memories.length).toBeGreaterThan(0);
     expect(result.memories[0].id).toBe(memMatch.id);
     expect(result.formattedPromptBlock).toContain('AI startup platform');
+    expect(result.formattedPromptBlock).toMatch(/AI startup platform\.? \(said today\)/);
   });
 
   it('enforces character privacy scoping: Character B cannot retrieve Character A private relationship memory', async () => {
