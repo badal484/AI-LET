@@ -73,6 +73,12 @@ export function startScheduledJobs(where: 'worker' | 'api'): void {
   every('retention', 60 * 60_000, () => nightlyRetention());
   // UPI (Razorpay) sales not yet reported to Google — user choice billing wants each within 24 hours.
   every('google-sale-reports', 10 * 60_000, () => retryGoogleReports());
+  // Memory upkeep: after-reply work deferred on a busy evening, and memories whose embedding call failed.
+  // Loaded on demand (afterReply imports this file for WORKER_ALIVE_KEY).
+  every('after-reply-overflow', 60_000, async () => (await import('../modules/conversations/services/afterReply.service.js')).drainAfterReplyOverflow());
+  every('memory-reembed', 10 * 60_000, async () =>
+    (await import('../modules/memory/services/memoryEmbedding.service.js')).MemoryEmbeddingService.backfillMissingEmbeddings(50),
+  );
   logger.info(`⏱️  Scheduled jobs running in the ${where}`);
 }
 

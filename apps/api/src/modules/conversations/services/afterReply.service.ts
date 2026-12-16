@@ -113,13 +113,60 @@ export function scheduleAfterReply(j: AfterReplyJob): void {
       }
     }
     // Without the worker it runs here — a few at a time, so a busy evening's memory/profile updates can't crowd
-    // out live replies (audit M-5). Past a full waiting line the update is skipped (best effort, logged).
+    // out live replies (audit M-5). Past a full waiting line it is kept in Redis and run later.
     const ran = await inlineLimit.run(() =>
       runAfterReply(j).catch((err) => logger.warn('After-reply work failed', { error: err instanceof Error ? err.message : err })),
     );
-    if (!ran) logger.warn('After-reply work skipped: too much waiting (start the worker for busy hours)', { conversationId: j.conversationId });
+    if (!ran) await saveForLater(j);
   })();
 }
 
-const inlineLimit = createConcurrencyLimit(Number(process.env['AFTER_REPLY_CONCURRENCY'] ?? 4), Number(process.env['AFTER_REPLY_MAX_WAITING'] ?? 200));
+/**
+ * Work that found the waiting line full is kept in Redis (capped) instead of being dropped, and
+ * drainAfterReplyOverflow() — a scheduled job — runs it once the line has room. Losing it meant
+ * a busy evening's memories, profile and summary updates were simply gone.
+ */
+export const AFTER_REPLY_OVERFLOW_KEY = 'after-reply:overflow';
+const OVERFLOW_MAX = Number(process.env['AFTER_REPLY_OVERFLOW_MAX'] ?? 5000);
+
+async function saveForLater(j: AfterReplyJob): Promise<void> {
+  try {
+    await redis.multi().rpush(AFTER_REPLY_OVERFLOW_KEY, JSON.stringify(j)).ltrim(AFTER_REPLY_OVERFLOW_KEY, -OVERFLOW_MAX, -1).exec();
+    logger.warn('After-reply work deferred: waiting line full (start the worker for busy hours)', { conversationId: j.conversationId });
+  } catch (err) {
+    logger.warn('After-reply work skipped: waiting line full and Redis unavailable', {
+      conversationId: j.conversationId,
+      error: err instanceof Error ? err.message : err,
+    });
+  }
+}
+
+/** Runs deferred after-reply work while the inline line has room (oldest first). Returns how many ran. */
+export async function drainAfterReplyOverflow(max = 50): Promise<number> {
+  let started = 0;
+  const runs: Promise<boolean>[] = [];
+  while (started < max) {
+    const { running, waiting } = inlineLimit.stats();
+    if (running + waiting >= inlineLimitSize) break;
+    const raw = await redis.lpop(AFTER_REPLY_OVERFLOW_KEY);
+    if (!raw) break;
+    let job: AfterReplyJob;
+    try {
+      job = JSON.parse(raw) as AfterReplyJob;
+    } catch {
+      continue;
+    }
+    started++;
+    runs.push(
+      inlineLimit.run(() =>
+        runAfterReply(job).catch((err) => logger.warn('Deferred after-reply work failed', { error: err instanceof Error ? err.message : err })),
+      ),
+    );
+  }
+  await Promise.all(runs);
+  return started;
+}
+
+const inlineLimitSize = Number(process.env['AFTER_REPLY_CONCURRENCY'] ?? 4);
+const inlineLimit = createConcurrencyLimit(inlineLimitSize, Number(process.env['AFTER_REPLY_MAX_WAITING'] ?? 200));
 export const afterReplyInlineStats = () => inlineLimit.stats();

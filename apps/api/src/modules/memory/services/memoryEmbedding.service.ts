@@ -42,6 +42,13 @@ export class MemoryEmbeddingService {
   ): Promise<void> {
     try {
       const embedding = await this.generateEmbedding(text, providerName, modelName);
+      // With a real provider, anything but a full-size vector is a failed call (the adapter's mock or the
+      // text fingerprint). Storing it would leave the memory without real search for good: store nothing,
+      // and backfillMissingEmbeddings() embeds it later.
+      if (providerName !== 'mock' && !this.isRealEmbedding(embedding, text)) {
+        logger.warn(`Embedding not stored for memory ${memoryId} (provider call failed); it will be retried`);
+        return;
+      }
 
       await prisma.memoryEmbedding.create({
         data: {
@@ -55,6 +62,52 @@ export class MemoryEmbeddingService {
     } catch (err) {
       logger.error(`Failed to save memory embedding for memoryId ${memoryId}: ${err instanceof Error ? err.message : 'Unknown'}`);
     }
+  }
+
+  /** A full-size vector that isn't our own text fingerprint. */
+  private static isRealEmbedding(embedding: number[], text: string): boolean {
+    if (!Array.isArray(embedding) || embedding.length !== this.DIMENSION) return false;
+    const fingerprint = this.generateDeterministicPseudoEmbedding(text, this.DIMENSION);
+    return embedding.some((v, i) => Math.abs(v - (fingerprint[i] ?? 0)) > 1e-9);
+  }
+
+  /**
+   * Gives a real embedding to active memories that have none of full size — those whose embedding call
+   * failed (old 128-number mock vectors, or nothing stored). Runs from the scheduled jobs; does nothing
+   * without a configured provider. Returns how many memories were fixed.
+   */
+  public static async backfillMissingEmbeddings(limit = 50): Promise<number> {
+    if (this.DEFAULT_PROVIDER === 'mock') return 0;
+    const memories = await prisma.memory.findMany({
+      where: {
+        status: 'ACTIVE',
+        deletedAt: null,
+        embeddings: { none: { dimension: this.DIMENSION, modelName: this.DEFAULT_MODEL } },
+      },
+      select: { id: true, content: true },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+    });
+    let fixed = 0;
+    for (const m of memories) {
+      const embedding = await this.generateEmbedding(m.content);
+      if (!this.isRealEmbedding(embedding, m.content)) break; // provider still failing: try next round
+      await prisma.$transaction([
+        prisma.memoryEmbedding.deleteMany({ where: { memoryId: m.id } }),
+        prisma.memoryEmbedding.create({
+          data: {
+            memoryId: m.id,
+            modelName: this.DEFAULT_MODEL,
+            embeddingVersion: this.EMBEDDING_VERSION,
+            dimension: this.DIMENSION,
+            embedding: embedding as unknown as Prisma.InputJsonValue,
+          },
+        }),
+      ]);
+      fixed++;
+    }
+    if (fixed) logger.info(`Re-embedded ${fixed} memories that had no real embedding`);
+    return fixed;
   }
 
   /**
