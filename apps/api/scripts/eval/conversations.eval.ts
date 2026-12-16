@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { PrismaClient, type RelationshipStage } from '@prisma/client';
 import { signAccessToken } from '../../src/security/tokens.js';
+import { grantEvalPremium } from './evalUser.js';
 import { redis } from '../../src/infrastructure/redis/redis.js';
 import { ProactiveGeneratorService } from '../../src/modules/notifications/services/proactiveGenerator.service.js';
 
@@ -214,6 +215,7 @@ async function main() {
     if (journey.stage) {
       await p.relationship.create({ data: { userId: user.id, characterId: character.id, stage: journey.stage, familiarity: 60, trust: 60, comfort: 60, affection: 50 } });
     }
+    await grantEvalPremium(p, user.id);
     const token = signAccessToken({ userId: user.id, email, roles: ['user'] });
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers, body: JSON.stringify({ characterId: character.id }) })).json();

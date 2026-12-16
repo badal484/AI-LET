@@ -9,6 +9,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { signAccessToken } from '../../src/security/tokens.js';
+import { grantEvalPremium } from './evalUser.js';
 import { send, timeTravel } from './conversations.eval.js';
 
 const p = new PrismaClient();
@@ -33,6 +34,7 @@ const user = await p.user.create({
     },
   },
 });
+await grantEvalPremium(p, user.id);
 const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${signAccessToken({ userId: user.id, email, roles: ['user'] })}` });
 const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers: headers(), body: JSON.stringify({ characterId: character.id }) })).json();
 // EVAL_STAGE=CONFIDANT starts them already close (to test what changes when they are).

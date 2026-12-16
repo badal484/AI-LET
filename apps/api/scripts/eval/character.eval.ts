@@ -12,6 +12,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { PrismaClient } from '@prisma/client';
 import { signAccessToken } from '../../src/security/tokens.js';
+import { grantEvalPremium } from './evalUser.js';
 import { send, timeTravel } from './conversations.eval.js';
 
 const p = new PrismaClient();
@@ -81,6 +82,7 @@ async function run(slug: string) {
   const user = await p.user.create({
     data: { email, normalizedEmail: email, emailVerifiedAt: new Date(), profile: { create: { displayName: 'Rohit', onboardingCompleted: true, timezone: 'Asia/Kolkata' } as never } },
   });
+  await grantEvalPremium(p, user.id);
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${signAccessToken({ userId: user.id, email, roles: ['user'] })}` };
   const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers, body: JSON.stringify({ characterId: character.id }) })).json();
   const first = character.name.split(' ')[0];

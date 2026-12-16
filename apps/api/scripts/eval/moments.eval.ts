@@ -14,6 +14,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { PrismaClient } from '@prisma/client';
 import { signAccessToken } from '../../src/security/tokens.js';
+import { grantEvalPremium } from './evalUser.js';
 import { send, timeTravel } from './conversations.eval.js';
 
 const p = new PrismaClient();
@@ -55,6 +56,7 @@ async function run(slug: string) {
     data: { email, normalizedEmail: email, emailVerifiedAt: new Date(), profile: { create: { displayName: 'Rohit', onboardingCompleted: true, timezone: 'Asia/Kolkata' } as never } },
   });
   // A fresh token every message: slow free-tier runs outlive the 15-minute access token.
+  await grantEvalPremium(p, user.id);
   const headers = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${signAccessToken({ userId: user.id, email, roles: ['user'] })}` });
   const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers: headers(), body: JSON.stringify({ characterId: character.id }) })).json();
   const first = character.name.split(' ')[0];

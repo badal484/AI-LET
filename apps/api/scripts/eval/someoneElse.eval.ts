@@ -6,6 +6,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { signAccessToken } from '../../src/security/tokens.js';
+import { grantEvalPremium } from './evalUser.js';
 import { send } from './conversations.eval.js';
 const p = new PrismaClient();
 const API = process.env['EVAL_API_URL']!;
@@ -14,6 +15,7 @@ const other = process.argv[3] === 'she' ? 'ladka' : 'ladki'; // a girl talking t
 const c = await p.character.findFirst({ where: { slug } });
 const email = `eval_someone_${Date.now()}@test.local`;
 const user = await p.user.create({ data: { email, normalizedEmail: email, emailVerifiedAt: new Date(), profile: { create: { displayName: other === 'ladki' ? 'Rohit' : 'Priya', onboardingCompleted: true, timezone: 'Asia/Kolkata' } as never } } });
+await grantEvalPremium(p, user.id);
 const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${signAccessToken({ userId: user.id, email, roles: ['user'] })}` };
 const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers, body: JSON.stringify({ characterId: c!.id }) })).json();
 const lines = [
