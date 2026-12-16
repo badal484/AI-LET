@@ -556,9 +556,15 @@ export class StreamingChatService {
         raw = lastEnd > 0 ? raw.slice(0, lastEnd + 1).trim() : '';
       }
       if (raw) out.push(raw);
-      if (out.length >= style.maxBubbles) break;
+      if (style.mode === 'task' && out.length >= style.maxBubbles) break;
     }
-    return out;
+    if (out.length <= style.maxBubbles) return out;
+    // More lines than texts allowed: one sentence split over lines ("mujhe pata hi tha tum" / "crack kar loge")
+    // lost its end and was sent cut off. Join the rest onto the last text when that stays a short text.
+    const kept = out.slice(0, style.maxBubbles);
+    const joined = [kept[kept.length - 1], ...out.slice(style.maxBubbles)].join(' ');
+    if (joined.length <= Math.round(style.maxBubbleChars * 1.6)) kept[kept.length - 1] = joined;
+    return kept;
   }
 
   /**
