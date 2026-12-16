@@ -4,6 +4,7 @@ import { resetPasswordRequestSchema } from '@ai-companion/validation';
 import { AuthService } from '../auth/auth.service.js';
 import { rateLimitStore } from '../../shared/middleware/rateLimitStore.js';
 import { esc, page } from '../legal/legal.routes.js';
+import { passwordSignInEnabled } from '../auth/passwordSignIn.js';
 
 /**
  * Account pages opened from emails, served by the API so the link works on any phone (no app update needed):
@@ -38,6 +39,12 @@ const resetForm = (token: string, notice = '') =>
   );
 
 const message = (title: string, text: string) => page(title, `<div class="box">${text}</div>`);
+
+// Sign-in is Google only outside development/test (auth/passwordSignIn.ts): no passwords to set.
+accountPagesRouter.use('/reset-password', (_req, res, next) => {
+  if (passwordSignInEnabled()) return next();
+  res.status(410).type('html').send(message('Sign in with Google', 'Loveek uses Google to sign in, so there is no password to reset. Open the app and tap <b>Continue with Google</b>.'));
+});
 
 accountPagesRouter.get('/reset-password', (req: Request, res: Response) => {
   const token = String(req.query['token'] ?? '').slice(0, 200);

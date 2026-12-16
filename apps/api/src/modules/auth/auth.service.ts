@@ -290,9 +290,21 @@ export class AuthService {
     let action = 'USER_LOGIN_SUCCESS';
     if (user && !identity) {
       // Same email, first time with Google: link it (Google confirms they own this address).
+      // An account whose email was never verified may have been made by someone else with this address (account
+      // pre-hijacking): whoever set its password, and every session it has, must lose access before the real
+      // owner gets in. A verified account was already proven to be theirs, so nothing else changes for it.
+      const unverified = !user.emailVerifiedAt;
       await prisma.$transaction([
         prisma.authIdentity.create({ data: { userId: user.id, provider: 'google', providerSubject: sub, providerEmail: email } }),
-        ...(user.emailVerifiedAt ? [] : [prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } })]),
+        ...(unverified
+          ? [
+              prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date(), passwordHash: null } }),
+              prisma.session.updateMany({
+                where: { userId: user.id, revokedAt: null },
+                data: { revokedAt: new Date(), revokeReason: 'GOOGLE_LINK_UNVERIFIED_ACCOUNT' },
+              }),
+            ]
+          : []),
       ]);
       user = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { profile: true } });
       action = 'USER_LOGIN_GOOGLE_LINKED';

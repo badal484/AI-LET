@@ -127,6 +127,42 @@ describe('Admin RBAC & Privilege Escalation Defense Tests', () => {
       expect(roleAssignRes.body.error.code).toBe('ADMIN_FORBIDDEN');
     });
 
+    it('safety, moderation, privacy and analytics admin actions need their own permission, not just any admin role', async () => {
+      const tokenFor = async (email: string, role: string) => {
+        await createAdminWithRole(email, 'RolePass123!', role);
+        return (await request(app).post('/api/v1/admin/login').send({ email, password: 'RolePass123!' })).body.data.token as string;
+      };
+      const support = await tokenFor('support-perm@example.com', ADMIN_ROLES.SUPPORT);
+      const analyst = await tokenFor('analyst-perm@example.com', ADMIN_ROLES.ANALYST);
+      const content = await tokenFor('content-perm@example.com', ADMIN_ROLES.CONTENT_MANAGER);
+      const as = (token: string) => ({ Authorization: `Bearer ${token}` });
+      const someId = '00000000-0000-0000-0000-000000000000';
+      const forbidden = (res: request.Response) => {
+        expect(res.status).toBe(403);
+        expect(res.body.error.code).toBe('ADMIN_FORBIDDEN');
+      };
+
+      // Before the fix every one of these passed with any admin login.
+      forbidden(await request(app).post('/api/v1/admin/safety/policies').set(as(support)).send({}));
+      forbidden(await request(app).post('/api/v1/admin/safety/restrictions').set(as(analyst)).send({}));
+      forbidden(await request(app).delete(`/api/v1/admin/safety/restrictions/${someId}`).set(as(content)));
+      forbidden(await request(app).get('/api/v1/admin/safety/evaluations').set(as(analyst)));
+      forbidden(await request(app).post(`/api/v1/admin/moderation/cases/${someId}/decision`).set(as(support)).send({}));
+      forbidden(await request(app).post(`/api/v1/admin/moderation/appeals/${someId}/decision`).set(as(support)).send({}));
+      forbidden(await request(app).get('/api/v1/admin/moderation/queue').set(as(analyst)));
+      forbidden(await request(app).get('/api/v1/admin/privacy/exports').set(as(content)));
+      forbidden(await request(app).get('/api/v1/admin/privacy/deletions').set(as(content)));
+      forbidden(await request(app).get('/api/v1/admin/analytics/overview').set(as(support)));
+      forbidden(await request(app).post('/api/v1/admin/analytics/pricing').set(as(analyst)).send({}));
+      forbidden(await request(app).post('/api/v1/admin/analytics/experiments').set(as(analyst)).send({}));
+
+      // Roles that do hold the permission get past the check (whatever the handler then says about the body).
+      expect((await request(app).get('/api/v1/admin/moderation/queue').set(as(support))).status).not.toBe(403);
+      expect((await request(app).get('/api/v1/admin/privacy/exports').set(as(support))).status).not.toBe(403);
+      expect((await request(app).get('/api/v1/admin/analytics/overview').set(as(analyst))).status).not.toBe(403);
+      expect((await request(app).post('/api/v1/admin/safety/restrictions').set(as(support)).send({})).status).not.toBe(403);
+    });
+
     it('an admin token stops working after logout, and a token without a session is refused', async () => {
       const admin = await createAdminWithRole('logout@example.com', 'LogoutPass123!', ADMIN_ROLES.SUPPORT);
       const loginRes = await request(app).post('/api/v1/admin/login').send({ email: 'logout@example.com', password: 'LogoutPass123!' });

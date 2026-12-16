@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AuthController } from './auth.controller.js';
 import { validateRequest } from '../../shared/middleware/validateRequest.js';
 import { authenticateUser } from '../../shared/middleware/auth.middleware.js';
+import { requirePasswordSignIn } from './passwordSignIn.js';
 import {
   authRateLimiter,
   passwordResetRateLimiter,
@@ -21,8 +22,10 @@ import {
 const router = Router();
 
 // Public Authentication Endpoints
+// Email + password (register, login, password reset): off outside development/test — Google only (passwordSignIn.ts).
 router.post(
   '/register',
+  requirePasswordSignIn,
   authRateLimiter,
   validateRequest(registerRequestSchema),
   AuthController.register,
@@ -30,6 +33,7 @@ router.post(
 
 router.post(
   '/login',
+  requirePasswordSignIn,
   authRateLimiter,
   validateRequest(loginRequestSchema),
   AuthController.login,
@@ -54,6 +58,7 @@ router.post(
 
 router.post(
   '/forgot-password',
+  requirePasswordSignIn,
   passwordResetRateLimiter,
   validateRequest(forgotPasswordRequestSchema),
   AuthController.forgotPassword,
@@ -61,6 +66,7 @@ router.post(
 
 router.post(
   '/reset-password',
+  requirePasswordSignIn,
   passwordResetRateLimiter,
   validateRequest(resetPasswordRequestSchema),
   AuthController.resetPassword,

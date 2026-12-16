@@ -84,4 +84,37 @@ describe('Google sign-in', () => {
     vi.stubEnv('GOOGLE_WEB_CLIENT_ID', '');
     expect((await google({ idToken: idToken({ email: `x_${rid()}@gmail.test` }) })).status).toBe(503);
   });
+
+  it('an unverified email account made by someone else loses its password and sessions when the real owner links Google (pre-hijacking)', async () => {
+    const email = `hijack_${rid()}@gmail.test`;
+    // Someone registers the victim's address with their own password; the email is never verified.
+    const reg = await request(app).post('/api/v1/auth/register').send({ ageConfirmed: true, email, password: 'Attacker123!', displayName: 'Squatter' });
+    expect(reg.status).toBe(201);
+    expect(reg.body.data.user.emailVerified).toBe(false);
+    const attackerRefresh = reg.body.data.tokens.refreshToken;
+    const attackerAccess = reg.body.data.tokens.accessToken;
+
+    // The real owner signs in with Google: same account, now verified.
+    const res = await google({ idToken: idToken({ email }) });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.id).toBe(reg.body.data.user.id);
+
+    // The squatter is out: no password sign-in, no refresh, no access with the old token.
+    expect((await request(app).post('/api/v1/auth/login').send({ email, password: 'Attacker123!' })).status).toBe(401);
+    expect((await request(app).post('/api/v1/auth/refresh').send({ refreshToken: attackerRefresh })).status).toBe(401);
+    expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${attackerAccess}`)).status).toBe(401);
+    // The owner's own Google session works.
+    expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${res.body.data.tokens.accessToken}`)).status).toBe(200);
+  });
+
+  it('a verified email account keeps its password and sessions when Google is linked', async () => {
+    const email = `verified_${rid()}@gmail.test`;
+    const reg = await request(app).post('/api/v1/auth/register').send({ ageConfirmed: true, email, password: 'Password123!', displayName: 'Owner' });
+    expect(reg.status).toBe(201);
+    await prisma.user.update({ where: { id: reg.body.data.user.id }, data: { emailVerifiedAt: new Date() } });
+
+    expect((await google({ idToken: idToken({ email }) })).status).toBe(200);
+    expect((await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${reg.body.data.tokens.accessToken}`)).status).toBe(200);
+    expect((await request(app).post('/api/v1/auth/login').send({ email, password: 'Password123!' })).status).toBe(200);
+  });
 });

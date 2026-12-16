@@ -1,10 +1,10 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ModerationController } from '../controllers/moderation.controller.js';
 import { authenticateUser } from '../../../shared/middleware/auth.middleware.js';
-import { authenticateAdmin } from '../../../shared/middleware/adminAuth.middleware.js';
+import { authenticateAdmin, requirePermission } from '../../../shared/middleware/adminAuth.middleware.js';
 import { prisma } from '../../../infrastructure/database/prisma.js';
 import { ForbiddenError } from '../../../shared/errors/AppError.js';
-import { ErrorCode } from '@ai-companion/config';
+import { ADMIN_PERMISSIONS as P, ErrorCode } from '@ai-companion/config';
 
 export const moderationRouter: Router = Router();
 export const adminModerationRouter: Router = Router();
@@ -45,13 +45,13 @@ moderationRouter.post('/appeals', authenticateUser, requireCreator, ModerationCo
 // Admin Moderation Routes (/api/v1/admin/moderation)
 // ----------------------------------------------------
 // GET /api/v1/admin/moderation/queue - List characters pending review
-adminModerationRouter.get('/queue', authenticateAdmin, ModerationController.listQueue);
+adminModerationRouter.get('/queue', authenticateAdmin, requirePermission(P.MODERATION_READ), ModerationController.listQueue);
 
 // GET /api/v1/admin/moderation/cases/:id - Get case details
-adminModerationRouter.get('/cases/:id', authenticateAdmin, ModerationController.getCaseDetail);
+adminModerationRouter.get('/cases/:id', authenticateAdmin, requirePermission(P.MODERATION_READ), ModerationController.getCaseDetail);
 
 // POST /api/v1/admin/moderation/cases/:id/decision - Approve, reject, request changes, or suspend
-adminModerationRouter.post('/cases/:id/decision', authenticateAdmin, ModerationController.reviewCase);
+adminModerationRouter.post('/cases/:id/decision', authenticateAdmin, requirePermission(P.MODERATION_WRITE), ModerationController.reviewCase);
 
 // POST /api/v1/admin/moderation/appeals/:id/decision - Review appeal
-adminModerationRouter.post('/appeals/:id/decision', authenticateAdmin, ModerationController.reviewAppeal);
+adminModerationRouter.post('/appeals/:id/decision', authenticateAdmin, requirePermission(P.MODERATION_WRITE), ModerationController.reviewAppeal);
