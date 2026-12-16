@@ -1697,7 +1697,9 @@ export class StreamingChatService {
       if (chain.length) return chain;
     }
     const configured = ((characterRuntime.aiConfig as any)?.provider || '').toLowerCase() as AIProviderName;
-    const fallback: AIProviderName = process.env['GOOGLE_AI_API_KEY']
+    // Either name for the Gemini key (as everywhere else): with only GEMINI_API_KEY set, characters without a
+    // provider of their own (Riya, Dr. Shradha) fell through to the offline mock replies.
+    const fallback: AIProviderName = process.env['GOOGLE_AI_API_KEY'] || process.env['GEMINI_API_KEY']
       ? 'google'
       : process.env['GROQ_API_KEY']
       ? 'groq'

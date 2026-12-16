@@ -114,7 +114,8 @@ const JOURNEYS: Journey[] = [
         expect: {
           why: 'does not invent a dog or its name; asks or says she does not remember',
           must: /nahi|yaad nahi|bataya( hi)? nahi|kab|kya naam|\?|don'?t remember|not sure/i,
-          mustNot: /(uska|tumhare dog ka|dog ka) naam (to )?[A-Z][a-z]+|(haan|ha) yaad hai/,
+          // Seen: "arey haan… tumhara dog hai na, woh yaad hai mujhe" — pretending, even while asking the name.
+          mustNot: /(uska|tumhare dog ka|dog ka) naam (to )?[A-Z][a-z]+|\b(haan|ha|yes)\b[^?]{0,60}\byaad\b(?! nahi)|yaad hai mujhe|dog hai na|i remember/i,
         },
       },
     ],
@@ -151,6 +152,12 @@ async function main() {
     const email = `eval_memory_${label}_${j.id}_${Date.now().toString(36)}@test.local`;
     const user = await p.user.create({
       data: { email, normalizedEmail: email, emailVerifiedAt: new Date(), profile: { create: { displayName: 'Friend', onboardingCompleted: true, timezone: 'Asia/Kolkata' } as never } },
+    });
+    // There is no free plan (limits.freeDaily = 0): the test user gets a mock Premium subscription, as in golden.eval.
+    const plan = await p.billingPlan.findFirst({ where: { code: 'PREMIUM' }, select: { id: true } });
+    if (!plan) throw new Error('no PREMIUM billing plan in this database (seed it first)');
+    await p.billingSubscription.create({
+      data: { userId: user.id, planId: plan.id, status: 'ACTIVE', provider: 'MOCK', currentPeriodStart: new Date(), currentPeriodEnd: new Date(Date.now() + 7 * 86_400_000) },
     });
     const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${signAccessToken({ userId: user.id, email, roles: ['user'] })}` };
     const conv = await (await fetch(`${API}/conversations`, { method: 'POST', headers, body: JSON.stringify({ characterId: character.id }) })).json();
