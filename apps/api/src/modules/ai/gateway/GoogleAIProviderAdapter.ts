@@ -216,10 +216,10 @@ export class GoogleAIProviderAdapter implements IAIProviderAdapter {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), GoogleAIProviderAdapter.ATTEMPT_TIMEOUT_MS);
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
         const response = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(GoogleAIProviderAdapter.withModel(baseBody, modelName)),
           signal: ctl.signal,
         });
@@ -305,10 +305,10 @@ export class GoogleAIProviderAdapter implements IAIProviderAdapter {
       let blockReason: string | undefined;
 
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse`;
         const response = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify(GoogleAIProviderAdapter.withModel(baseBody, modelName)),
           signal: ctl.signal,
         });
@@ -426,7 +426,7 @@ export class GoogleAIProviderAdapter implements IAIProviderAdapter {
     try {
       const inputs = Array.isArray(request.input) ? request.input : [request.input];
       const model = request.model || 'gemini-embedding-001';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents`;
 
       const requests = inputs.map((text) => ({
         model: `models/${model}`,
@@ -437,7 +437,7 @@ export class GoogleAIProviderAdapter implements IAIProviderAdapter {
 
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({ requests }),
       });
 
